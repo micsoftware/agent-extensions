@@ -1,6 +1,7 @@
 ---
 name: agent-qa
 description: Run and report project quality checks across tests and browser workflows, including permissions, accessibility, responsive layouts, and data preservation. Use for QA, exploratory testing, bug verification, or acceptance checks in a project with a docs/qa.md guide.
+license: MIT
 ---
 
 # Project QA
