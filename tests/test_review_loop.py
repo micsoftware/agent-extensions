@@ -26,6 +26,15 @@ def git(repo: Path, *args: str) -> None:
 
 
 class ReviewLoopTests(unittest.TestCase):
+    def test_reviewer_json_with_short_preamble_is_accepted(self) -> None:
+        raw = 'The working tree has the fix.\n\n{"review_status":"complete","summary":"Verified corrected code","findings":[]}'
+        self.assertEqual(review_loop.parse_review(raw)["review_status"], "complete")
+
+    def test_reviewer_text_after_json_is_rejected(self) -> None:
+        raw = '{"review_status":"complete","summary":"Verified corrected code","findings":[]}\nExtra claim'
+        with self.assertRaisesRegex(review_loop.LoopError, "text after"):
+            review_loop.parse_review(raw)
+
     def test_no_github_checks_is_an_empty_list(self) -> None:
         completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "no checks reported on the 'pilot' branch\n")
         with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):

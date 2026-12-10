@@ -426,7 +426,15 @@ def parse_review(raw: str) -> dict[str, Any]:
     try:
         review = json.loads(candidate)
     except (ValueError, IndexError) as exc:
-        raise LoopError("Reviewer did not return valid JSON") from exc
+        start = candidate.find("{")
+        if start < 0:
+            raise LoopError("Reviewer did not return valid JSON") from exc
+        try:
+            review, end = json.JSONDecoder().raw_decode(candidate[start:])
+        except ValueError as nested:
+            raise LoopError("Reviewer did not return valid JSON") from nested
+        if candidate[start + end:].strip():
+            raise LoopError("Reviewer included text after the JSON result") from exc
     if not isinstance(review, dict) or review.get("review_status") not in {"complete", "blocked"} or not isinstance(review.get("summary"), str) or not isinstance(review.get("findings"), list):
         raise LoopError("Reviewer output must have review_status, summary, and findings")
     ids: set[str] = set()
