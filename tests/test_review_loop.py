@@ -26,6 +26,12 @@ def git(repo: Path, *args: str) -> None:
 
 
 class ReviewLoopTests(unittest.TestCase):
+    def test_pr_head_url_uses_repository_name_when_gh_omits_url(self) -> None:
+        payload = {"number": 1, "url": "https://github.com/test/project/pull/1", "baseRefName": "main", "baseRefOid": "base", "headRefName": "feature", "headRefOid": "head", "headRepository": {"nameWithOwner": "other/project"}, "state": "OPEN"}
+        with patch.object(review_loop, "gh", return_value=json.dumps(payload)):
+            pr = review_loop.view_pr(Path.cwd(), payload["url"])
+        self.assertEqual(pr["headRepoUrl"], "https://github.com/other/project")
+
     def test_reviewer_json_with_short_preamble_is_accepted(self) -> None:
         raw = 'The working tree has the fix.\n\n{"review_status":"complete","summary":"Verified corrected code","findings":[]}'
         self.assertEqual(review_loop.parse_review(raw)["review_status"], "complete")
@@ -314,10 +320,13 @@ class ReviewLoopTests(unittest.TestCase):
             result_path.write_text(json.dumps(final), encoding="utf-8")
             comments = []
             pushes = []
+            post_push_views = []
             real_git = review_loop.git
 
             def current_pr(*_):
-                remote_head = pushes[0] if pushes else head
+                if pushes:
+                    post_push_views.append(True)
+                remote_head = pushes[0] if len(post_push_views) > 1 else head
                 return {"headRefOid": remote_head, "baseRefOid": base, "headRepoUrl": pr["headRepoUrl"], "state": "OPEN"}
 
             def fake_git(repo, *args, **kwargs):
@@ -327,8 +336,9 @@ class ReviewLoopTests(unittest.TestCase):
                     return ""
                 return real_git(repo, *args, **kwargs)
 
-            with patch.object(review_loop, "view_pr", side_effect=current_pr), patch.object(review_loop, "gh", side_effect=lambda *args, **kwargs: comments.append(args) or ("[]" if args[1:3] == ("pr", "checks") else "")), patch.object(review_loop, "git", side_effect=fake_git):
+            with patch.object(review_loop, "view_pr", side_effect=current_pr), patch.object(review_loop, "gh", side_effect=lambda *args, **kwargs: comments.append(args) or ("[]" if args[1:3] == ("pr", "checks") else "")), patch.object(review_loop, "git", side_effect=fake_git), patch.object(review_loop.time, "sleep") as sleeper:
                 code = review_loop.publish_pr(SimpleNamespace(result=str(result_path), push_fixes=True, post_report=True, yes=True))
+            sleeper.assert_called_once_with(1)
             self.assertEqual(code, 0)
             saved = json.loads(result_path.read_text(encoding="utf-8"))
             self.assertTrue(saved["pr"]["reportPosted"])

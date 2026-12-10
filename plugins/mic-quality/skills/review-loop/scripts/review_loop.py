@@ -7,10 +7,12 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -103,7 +105,13 @@ def view_pr(repo: Path, identifier: str) -> dict[str, Any]:
             raise LoopError(f"GitHub PR is missing {key}")
     data["baseRepoUrl"] = pr_repo_url(data["url"])
     head_repo = data.get("headRepository")
-    data["headRepoUrl"] = head_repo.get("url") if isinstance(head_repo, dict) else None
+    head_url = head_repo.get("url") if isinstance(head_repo, dict) else None
+    if not head_url and isinstance(head_repo, dict):
+        full_name = head_repo.get("nameWithOwner")
+        if isinstance(full_name, str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", full_name):
+            parsed = urlparse(data["baseRepoUrl"])
+            head_url = f"{parsed.scheme}://{parsed.netloc}/{full_name}"
+    data["headRepoUrl"] = head_url
     return data
 
 
@@ -780,9 +788,15 @@ def publish_pr(args: argparse.Namespace) -> int:
     if args.post_report:
         if pr.get("reportPosted"):
             raise LoopError("This result already records a posted PR report")
-        current = view_pr(checkout, pr["url"])
-        if current["headRefOid"] != expected or current["baseRefOid"] != pr["baseRefOid"]:
-            raise LoopError("PR changed before report publication; review the new state first")
+        for attempt in range(5):
+            current = view_pr(checkout, pr["url"])
+            if current["headRefOid"] == expected and current["baseRefOid"] == pr["baseRefOid"]:
+                break
+            if not (pr.get("publishedHeadOid") and current["headRefOid"] == pr["headRefOid"] and current["baseRefOid"] == pr["baseRefOid"] and attempt < 4):
+                raise LoopError("PR changed before report publication; review the new state first")
+            time.sleep(1)
+        else:
+            raise LoopError("GitHub did not confirm the pushed PR head before report publication")
         body_path = result_path.parent / "pr-comment.md"
         body_path.write_text(pr_comment_body(final), encoding="utf-8")
         gh(checkout, "pr", "comment", pr["url"], "--body-file", str(body_path))
