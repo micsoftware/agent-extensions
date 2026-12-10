@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mic-quality",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run evidence-based QA and resolve supplied review findings in coding projects.",
   "author": {
     "name": "MIC Software",

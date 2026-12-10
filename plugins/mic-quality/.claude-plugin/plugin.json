@@ -1,7 +1,8 @@
 {
   "name": "mic-quality",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run evidence-based QA and resolve supplied review findings in coding projects.",
+  "license": "MIT",
   "icon": "assets/icon.png",
   "author": {
     "name": "MIC Software",
