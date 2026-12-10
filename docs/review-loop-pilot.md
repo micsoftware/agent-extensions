@@ -37,3 +37,18 @@ A separate disposable local clone tested the fixer path. OpenCode/Ollama identif
 ## Installer smoke checks
 
 From pushed implementation commit `9979995029337750b0b35b2c86d33cde7e4ba5cc`, the Python and Node installers each cloned the branch and installed all seven skills for Codex, Claude Code, OpenCode, and GitHub Copilot into separate disposable project directories. A comparison against committed Git blobs checked 136 installed file copies with no content mismatches after normalizing Windows line endings. The actual `npx --package=github:micsoftware/agent-extensions#pilot/review-loop-live-verification` command installed `agent-qa` for Codex in another disposable project. `uvx --from git+https://github.com/micsoftware/agent-extensions.git@pilot/review-loop-live-verification` installed `review-loop` for Claude Code, and the packaged `review-loop --help` entry point worked. These are live installation smoke checks from a Git branch; npm and PyPI registry publication remain untested.
+
+## Agent QA local UI pilot
+
+The `agent-qa` skill was applied to a disposable local project. Its `docs/qa.md` was read before testing and specified the URL, anonymous browser role, permitted fixture interactions, preservation rules, and desktop scope. The first chosen port was occupied by an unrelated site; that tab was closed without interaction, and the guide was updated to port 18765 and read again before proceeding. The guide initially named Notepad, but an existing Notepad window contained unrelated user content, so the guide was changed to authorize a new blank Paint session instead.
+
+| Check | Result | Evidence and scope |
+| --- | --- | --- |
+| Local browser interaction | **Passed** | In Chrome, the synthetic counter fixture exposed a heading, labelled amount input, and Add button. Keyboard Tab then Return changed the total from 0 to 1. This was a live UI interaction with synthetic local data, not live service verification. |
+| Narrow layout | **Passed** | At a 390 × 844 viewport the controls were visible, and the document reported `scrollWidth` = `clientWidth` = 390. The viewport override was reset afterward. |
+| Browser console | **Passed** | The browser's captured error log for the fixture was empty during this walkthrough. |
+| Native window and accessibility | **Passed** | A new `Untitled - Paint` window opened; its accessibility tree exposed toolbar controls and a canvas group with keyboard instructions. The blank canvas was visually present. No file was saved or user document opened. |
+| Canvas keyboard focus | **Untested** | A Tab key from the initial state appeared to focus Save in the screenshot; it did not establish canvas focus. No claim of canvas keyboard operability is made. |
+| Authenticated roles, external services, production data | **Untested** | The project guide defines no authenticated role or external service, and authorized only the disposable fixture. |
+
+The local HTTP server and fixture were removed after the walkthrough. The full local automated suite previously passed 34 tests; those tests remain **synthetic** relative to live service behavior.
