@@ -25,7 +25,9 @@ The generated plugin copies must match their root skills. Inspect the Python whe
 3. Create a GitHub release from the tag with release notes and verified distribution artifacts. Verify its URL and attached file hashes.
 4. Publish `mic-agent-extensions` to PyPI and `@micsoftware/agent-extensions` to npm only with the registry owner's authorization and configured credentials or trusted publishing. A GitHub release alone does not publish either registry package. Verify each registry version and a fresh install afterward.
 
-The first npm publication requires an account with rights to the `@micsoftware` scope. The current machine is not logged in to npm. For future automated releases, prefer registry trusted publishing rather than persistent tokens; configure the registry side before enabling a publishing workflow. PyPI supports a pending trusted publisher for a first release. Do not put credentials in this repository.
+The first npm publication requires an account with rights to the `@micsoftware` scope; verify its login immediately before publishing. For future automated releases, prefer registry trusted publishing rather than persistent tokens; configure the registry side before enabling a publishing workflow. PyPI supports a pending trusted publisher for a first release. Do not put credentials in this repository.
+
+For the first PyPI release, register a **pending trusted publisher** in the PyPI account that should own `mic-agent-extensions`: owner `micsoftware`, repository `agent-extensions`, workflow filename `publish-pypi.yml`, environment `pypi`. Once that registry registration is confirmed, dispatch the manual `Publish Python package` workflow on `main` with `tag=v0.8.0`. It checks out that tag, verifies its version and annotated tag, rebuilds and tests from the tag, and publishes through PyPI's short-lived OIDC credential. Verify the PyPI version and install from PyPI after success. Do not dispatch before the pending publisher is registered.
 
 ## Channels and limits
 
