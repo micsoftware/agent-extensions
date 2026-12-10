@@ -26,6 +26,17 @@ def git(repo: Path, *args: str) -> None:
 
 
 class ReviewLoopTests(unittest.TestCase):
+    def test_no_github_checks_is_an_empty_list(self) -> None:
+        completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "no checks reported on the 'pilot' branch\n")
+        with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):
+            self.assertEqual(review_loop.required_pr_checks(Path.cwd(), "https://github.com/test/project/pull/1"), [])
+
+    def test_other_github_checks_error_is_not_treated_as_empty(self) -> None:
+        completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "HTTP 403: forbidden\n")
+        with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):
+            with self.assertRaisesRegex(review_loop.LoopError, "HTTP 403"):
+                review_loop.required_pr_checks(Path.cwd(), "https://github.com/test/project/pull/1")
+
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.repo = Path(self.temp.name)

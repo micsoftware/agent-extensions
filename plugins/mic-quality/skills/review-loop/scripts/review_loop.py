@@ -72,11 +72,13 @@ def git(repo: Path, *args: str, check: bool = True) -> str:
     return result.stdout.strip()
 
 
-def gh(repo: Path, *args: str, accepted_codes: tuple[int, ...] = (0,)) -> str:
+def gh(repo: Path, *args: str, accepted_codes: tuple[int, ...] = (0,), no_checks_ok: bool = False) -> str:
     executable = shutil.which("gh")
     if not executable:
         raise LoopError("GitHub CLI (gh) is required for PR mode")
     result = subprocess.run([executable, *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if no_checks_ok and result.returncode == 1 and result.stderr.strip().startswith("no checks reported on the "):
+        return "[]"
     if result.returncode not in accepted_codes:
         raise LoopError(f"gh {' '.join(args[:2])} failed: {result.stderr.strip() or result.stdout.strip()}")
     return result.stdout.strip()
@@ -106,7 +108,7 @@ def view_pr(repo: Path, identifier: str) -> dict[str, Any]:
 
 
 def required_pr_checks(repo: Path, url: str) -> list[dict[str, Any]]:
-    raw = gh(repo, "pr", "checks", url, "--required", "--json", "name,state,bucket,link", accepted_codes=(0, 1, 8))
+    raw = gh(repo, "pr", "checks", url, "--required", "--json", "name,state,bucket,link", accepted_codes=(0, 8), no_checks_ok=True)
     if not raw:
         raise LoopError("GitHub CLI returned no PR checks JSON")
     try:
