@@ -511,26 +511,41 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
     local = git(repo, "diff", "--binary", "HEAD")
     untracked = git(repo, "ls-files", "--others", "--exclude-standard")
     guide_content = guide.read_text(encoding="utf-8")
-    diff_context = f"\nQA guide contents:\n{guide_content}\nCommitted branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}\nUntracked paths:\n{untracked}\n"
+    current_files = []
+    seen_paths: set[str] = set()
+    for finding in prior.get("findings", []) if prior else []:
+        relative = finding.get("path")
+        if not isinstance(relative, str) or relative in seen_paths:
+            continue
+        seen_paths.add(relative)
+        path = (repo / relative).resolve()
+        if path.is_relative_to(repo.resolve()) and path.is_file():
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            current_files.append(f"{relative} (current contents):\n" + "\n".join(f"{number}: {line}" for number, line in enumerate(lines, 1))[:12_000])
+        if len(current_files) >= 10:
+            break
+    current_context = "\n\n".join(current_files) if current_files else "None"
+    diff_context = f"\nQA guide contents:\n{guide_content}\nCommitted branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}\nUntracked paths:\n{untracked}\nCurrent contents of previously flagged files:\n{current_context}\n"
     if len(diff_context) > 150_000:
         raise LoopError("Review context is too large; split the branch or reduce the QA guide before reviewing")
     return (
         f"Review the current local Git branch at {repo} against local base branch {base}. Include committed, staged, and unstaged changes, plus relevant untracked source files. "
-        "Read project AGENTS.md/CLAUDE.md and the QA guide before testing. "
+        "Read any existing project AGENTS.md or CLAUDE.md and the QA guide before testing. Missing agent instruction files are allowed; their absence alone does not block review. "
         f"QA guide: {guide}. Prior round findings: {previous}. "
-        "Independently verify whether previous issues remain and look for regressions. Do not change files, commit, push, or merge. "
+        "Independently verify whether previous issues remain and look for regressions. Current file contents are authoritative; never repeat a prior finding solely from its history. Do not change files, commit, push, or merge. "
         "Set review_status to blocked if you cannot inspect the relevant source, guide, or changes; explain why in summary and do not claim a clean review. "
         "Report actionable defects only, with High (security/data loss or core failure), Medium (material behavior failure), Low (limited defect), or Very Low (minor defect) severity. "
         "Each finding needs a stable ID, project-relative path, line number or null, concrete summary, evidence, and accepted_reason. "
         "Leave accepted_reason empty for an issue that should be fixed. For Low or Very Low, give a specific reason only if accepting the risk is reasonable. "
         "Never accept High or Medium. Return only JSON: {\"review_status\":\"complete|blocked\",\"summary\":\"...\",\"findings\":[{\"id\":\"...\",\"severity\":\"high|medium|low|very-low\",\"path\":\"...\",\"line\":null,\"summary\":\"...\",\"evidence\":\"...\",\"accepted_reason\":\"\"}]}"
+        + (" The .opencode/agents/mic-review-loop-*.md files are controller-created role profiles for this run; include them in the review only if their contents introduce a real defect." if runner == "opencode" else "")
         + diff_context
     )
 
 
 def fixer_prompt(repo: Path, guide: Path, findings: list[dict[str, Any]], checks: list[dict[str, Any]]) -> str:
     return (
-        f"Fix the supplied review findings in the current local branch at {repo}. Read project AGENTS.md/CLAUDE.md and QA guide {guide} first. "
+        f"Fix the supplied review findings in the current local branch at {repo}. Read any existing project AGENTS.md or CLAUDE.md and QA guide {guide} first. Missing agent instruction files are allowed. "
         "Use the review-to-resolution method: verify each claim, make bounded fixes, preserve unrelated work, run focused checks, and state fixed/not reproduced/blocked/requires decision with evidence. "
         "Do not commit, push, merge, deploy, or perform real provider/data actions. Do not change the QA guide merely to make checks pass. "
         f"Findings: {json.dumps(findings, indent=2)}. Check failures: {json.dumps([c for c in checks if c['status'] != 'passed'], indent=2)}. "

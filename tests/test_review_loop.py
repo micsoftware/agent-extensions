@@ -269,6 +269,22 @@ class ReviewLoopTests(unittest.TestCase):
         self.assertIn("-old", prompt)
         self.assertIn("+bug", prompt)
         self.assertIn("No live data", prompt)
+        self.assertIn("Missing agent instruction files are allowed", prompt)
+
+    def test_opencode_prompt_identifies_generated_role_profiles(self) -> None:
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "qa.md").write_text("# QA\nSynthetic only.\n", encoding="utf-8")
+        prompt = review_loop.review_prompt(self.repo, "main", self.repo / "docs" / "qa.md", None, "opencode")
+        self.assertIn("controller-created role profiles", prompt)
+
+    def test_rereview_prompt_includes_current_previously_flagged_file(self) -> None:
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "qa.md").write_text("# QA\nSynthetic only.\n", encoding="utf-8")
+        (self.repo / "app.txt").write_text("fixed\n", encoding="utf-8")
+        prior = {"findings": [{"path": "app.txt", "summary": "Earlier defect"}]}
+        prompt = review_loop.review_prompt(self.repo, "main", self.repo / "docs" / "qa.md", prior, "opencode")
+        self.assertIn("app.txt (current contents):\n1: fixed", prompt)
+        self.assertIn("never repeat a prior finding solely from its history", prompt)
 
     def test_copilot_ollama_model_uses_configured_local_id(self) -> None:
         (self.repo / ".review-loop.yaml").write_text("version: 1\nreviewer:\n  runner: github-copilot\n  provider: ollama\n  model: local/qwen3:8b\n", encoding="utf-8")
