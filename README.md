@@ -51,6 +51,8 @@ Then invoke the skill by name in Codex (for example, `$agent-qa`) or by plugin a
 
 For organization rollout, a ChatGPT workspace admin can import the GitHub repository under **Admin → Plugins → Add → Import marketplace**, review the imported entries, and assign role access. Claude Code admins can add this repository to managed `extraKnownMarketplaces` and enable the desired `plugin@micsoftware` entries. These are separate organization settings; committing the catalog does not turn the plugins on for every member. These coding plugins require a local executor for repository work; web-only ChatGPT sessions cannot run local builds or desktop QA.
 
+See [the organization rollout guide](docs/organization-rollout.md) for the exact admin steps, a Claude Code managed-settings example, and verification commands.
+
 ## Install the skill
 
 With a recent GitHub CLI, install the skill for your agent. Use `--scope project` instead of `--scope user` to install only in the current project.
