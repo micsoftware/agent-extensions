@@ -328,11 +328,12 @@ Resolve the supplied findings with bounded file edits. The controller runs confi
 
 def ensure_opencode_agents(repo: Path, config: dict[str, Any]) -> list[Path]:
     created = []
+    repo_root = repo.resolve()
     for role in ("reviewer", "fixer"):
         if config[role]["runner"] != "opencode":
             continue
-        path = (repo / ".opencode" / "agents" / f"mic-review-loop-{role}.md").resolve()
-        if not path.is_relative_to(repo):
+        path = (repo_root / ".opencode" / "agents" / f"mic-review-loop-{role}.md").resolve()
+        if not path.is_relative_to(repo_root):
             raise LoopError("OpenCode agent profile path must remain inside the project")
         expected = OPENCODE_AGENT_FILES[role]
         if path.exists():
