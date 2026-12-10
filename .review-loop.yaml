@@ -1,0 +1,21 @@
+version: 1
+base_branch: pilot/review-loop-fixture-base-20261210
+reviewer:
+  runner: codex
+  provider: default
+  model: null
+fixer:
+  runner: codex
+  provider: default
+  model: null
+policy:
+  blocking_severities: [high, medium]
+  allow_with_recorded_reason: [low, very-low]
+  max_rounds: 3
+  stop_if_no_progress: true
+checks:
+  qa_guide: docs/qa.md
+  commands:
+    - command: python -m unittest discover -s pilot_fixture -p test_*.py
+      verification: synthetic
+  timeout_seconds: 120
