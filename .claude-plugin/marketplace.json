@@ -1,0 +1,14 @@
+{
+  "name": "micsoftware",
+  "description": "MIC Software coding agent plugins",
+  "owner": {
+    "name": "MIC Software"
+  },
+  "plugins": [
+    {
+      "name": "mic-quality",
+      "source": "./plugins/mic-quality",
+      "description": "Evidence-based QA and review finding resolution"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mic-quality",
+  "version": "0.1.0",
+  "description": "Run evidence-based QA and resolve supplied review findings in coding projects.",
+  "author": {
+    "name": "MIC Software",
+    "url": "https://github.com/micsoftware"
+  },
+  "repository": "https://github.com/micsoftware/agent-extensions",
+  "license": "MIT",
+  "keywords": ["qa", "testing", "review"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "MIC Quality",
+        "shortDescription": "QA and review resolution for coding projects",
+        "developerName": "MIC Software",
+        "category": "Productivity",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

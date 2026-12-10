@@ -1,0 +1,20 @@
+{
+  "name": "micsoftware",
+  "interface": {
+    "displayName": "MIC Software"
+  },
+  "plugins": [
+    {
+      "name": "mic-quality",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mic-quality"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

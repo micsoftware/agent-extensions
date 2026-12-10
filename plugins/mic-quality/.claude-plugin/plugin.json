@@ -1,0 +1,10 @@
+{
+  "name": "mic-quality",
+  "version": "0.1.0",
+  "description": "Run evidence-based QA and resolve supplied review findings in coding projects.",
+  "icon": "assets/icon.png",
+  "author": {
+    "name": "MIC Software",
+    "url": "https://github.com/micsoftware"
+  }
+}
