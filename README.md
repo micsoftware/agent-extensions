@@ -8,6 +8,7 @@ A public source repository for reusable agent skills, plugins, and MCP servers f
 | --- | --- |
 | [`agent-qa`](skills/agent-qa/SKILL.md) | Automated, browser, and native desktop QA with evidence reporting. |
 | [`review-to-resolution`](skills/review-to-resolution/SKILL.md) | Resolve supplied review findings with reproductions, fixes, and a finding ledger. |
+| [`review-loop`](skills/review-loop/SKILL.md) | Alternate local reviewer and fixer runs on a branch until a configurable review policy is met. |
 | [`release-evidence`](skills/release-evidence/SKILL.md) | Trace a release from intended source through CI, artifact, runtime, and acceptance. |
 | [`release-orchestrator`](skills/release-orchestrator/SKILL.md) | Prepare and publish versioned Git tags, releases, and artifacts. |
 | [`docs-handoff-sync`](skills/docs-handoff-sync/SKILL.md) | Reconcile Help, design docs, trackers, and handoff notes with verified work. |
@@ -19,7 +20,7 @@ Project-specific operations and protected data rules belong in the project repos
 
 | Plugin | Bundled skills |
 | --- | --- |
-| [`mic-quality`](plugins/mic-quality) | `agent-qa`, `review-to-resolution` |
+| [`mic-quality`](plugins/mic-quality) | `agent-qa`, `review-to-resolution`, `review-loop` |
 | [`mic-delivery`](plugins/mic-delivery) | `release-orchestrator`, `release-evidence`, `docs-handoff-sync` |
 | [`mic-starters`](plugins/mic-starters) | `app-scaffold` |
 
@@ -29,6 +30,32 @@ Plugin skill copies and QA project templates are generated from the root `skills
 python scripts/build_plugins.py
 python scripts/build_plugins.py --check
 ```
+
+## Guided skill installation
+
+The installers ask which coding agents to target, then copy the selected skills to each agent's user or project directory. They support Codex, Claude Code, OpenCode, and GitHub Copilot. The Python and npm CLIs read the same [`install-manifest.json`](install-manifest.json) and fetch this Git repository as their skill source; Git is required for a remote install. They do not install agent executables or publish plugins. Remote installs use the repository's current default branch unless `--ref` selects a tag or branch.
+
+From a local checkout, try either installer without changing your user setup:
+
+```sh
+python installer/python/mic_agent_extensions.py install --source . --agent codex --scope project --project-dir /path/to/project --dry-run
+node installer/node/cli.js install --source . --agent codex --scope project --project-dir /path/to/project --dry-run
+```
+
+Remove `--dry-run` to install. Omit `--agent` in an interactive terminal to choose agents from a menu. Use repeated `--agent` or `--skill` flags for precise selection, `--scope user` (the default) for a personal install, and `--force` to replace an existing skill folder. Without `--force`, an existing folder stops the install before any files are changed. For CI, pass `--agent` and `--yes`.
+
+Choose `--agent github-copilot` for Copilot. Personal skills go to `~/.copilot/skills/`; project skills go to `.github/skills/`. Copilot CLI can reload newly installed skills with `/skills reload` and show them with `/skills list`. Commit project skills if Copilot runs remotely against the repository; a personal installation stays on your machine. [GitHub Copilot skill locations and commands](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
+
+After these changes are pushed, the packages can run directly from GitHub without registry publication:
+
+```sh
+uvx --from git+https://github.com/micsoftware/agent-extensions.git mic-agent-extensions install
+npx --yes --package=github:micsoftware/agent-extensions mic-agent-extensions install
+```
+
+After registry publication, the shorter commands are `uvx mic-agent-extensions install` and `npx @micsoftware/agent-extensions install`. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Neither package has been published by adding these files to the repository.
+
+For skills only, the existing [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) also offers an agent picker: `npx skills add micsoftware/agent-extensions`. For Codex and Claude Code plugin features, use the native plugin marketplace commands below.
 
 To install the plugin in Codex from this repository's [marketplace](.agents/plugins/marketplace.json):
 
@@ -49,6 +76,8 @@ claude plugin install mic-starters@micsoftware
 ```
 
 Then invoke the skill by name in Codex (for example, `$agent-qa`) or by plugin and skill in Claude Code (for example, `/mic-quality:agent-qa`). Each plugin folder includes a short usage guide. The standalone `gh skill install` instructions below remain available if you want one skill without its plugin.
+
+OpenCode can load the same `SKILL.md` folders from `~/.agents/skills/` or a project's `.agents/skills/`. Copy the desired `skills/<name>` folder there, then mention it as `@<name>` in OpenCode (for example, `@review-loop`). The local review-loop controller also accepts `runner: opencode`; this does not require publishing a separate OpenCode plugin. [OpenCode skill discovery](https://opencode.ai/docs/skills/)
 
 For organization rollout, a ChatGPT workspace admin can import the GitHub repository under **Admin → Plugins → Add → Import marketplace**, review the imported entries, and assign role access. Claude Code admins can add this repository to managed `extraKnownMarketplaces` and enable the desired `plugin@micsoftware` entries. These are separate organization settings; committing the catalog does not turn the plugins on for every member. These coding plugins require a local executor for repository work; web-only ChatGPT sessions cannot run local builds or desktop QA.
 
@@ -86,7 +115,7 @@ Codex uses `~/.agents/skills/` or `~/.codex/skills/` depending on the installati
 
 ## Set up a project
 
-1. Copy [the QA guide template](templates/docs/qa.md) to the project's `docs/qa.md` and replace the prompts with verified project facts.
+1. The QA skill or review-loop controller creates `docs/qa.md` from [the QA guide template](templates/docs/qa.md) when missing. Replace the prompts with verified project facts.
 2. Add [the agent instruction snippet](templates/agent-instructions.md) to the project's `AGENTS.md`. Claude Code can also use `AGENTS.md`; if the project already uses `CLAUDE.md`, add the same QA instruction there.
 3. Keep the guide current when commands, URLs, roles, fixtures, or preservation rules change.
 
@@ -96,12 +125,49 @@ The project guide records commands, URLs, desktop app builds, roles, fixtures, a
 
 - **Codex:** Ask, `Use $agent-qa to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
 - **Claude Code:** Ask, `/agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
+- **OpenCode:** Ask, `@agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
+- **GitHub Copilot CLI:** Ask, `Use the /agent-qa skill to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
 
 Skills-compatible agents may also select the skill automatically for relevant QA requests. The skill does not supply project URLs, credentials, or permission to change live data; those come from the project's guide and the user's instructions. If your agent lacks automatic skill discovery, point it at `skills/agent-qa/SKILL.md` and the project's `docs/qa.md` explicitly.
 
 For desktop QA, describe the app, build, OS, launch method, safe fixtures, and permitted interactions in `docs/qa.md`. Ask, for example, `Use agent-qa to test keyboard navigation and resize behavior in the desktop app.` The agent uses an available, authorized computer-use tool; the skill does not install or grant one. Browser-only checks do not count as native desktop verification.
 
-For the other skills, ask Codex with `$review-to-resolution`, `$release-orchestrator`, `$release-evidence`, `$docs-handoff-sync`, or `$app-scaffold`. In Claude Code use the corresponding `/skill-name` command for standalone skills, or `/plugin-name:skill-name` when installed through a plugin. Each skill reads the target project's own instructions and evidence before acting.
+For the other skills, ask Codex with `$review-to-resolution`, `$review-loop`, `$release-orchestrator`, `$release-evidence`, `$docs-handoff-sync`, or `$app-scaffold`. In Claude Code use the corresponding `/skill-name` command for standalone skills, or `/plugin-name:skill-name` when installed through a plugin. Each skill reads the target project's own instructions and evidence before acting.
+
+## Run a local review loop
+
+The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install this repository's CLI once with `python -m pip install .` from a checkout, or `python -m pip install git+https://github.com/micsoftware/agent-extensions.git` after the version is published. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
+
+```sh
+review-loop run                # review and fix the current branch using defaults
+review-loop init               # optional guided .review-loop.yaml setup
+review-loop run --dry-run      # inspect resolved settings without agent calls
+```
+
+Ask Codex, `Use $review-loop to review and fix this branch`, or Claude Code, `/mic-quality:review-loop Review and fix this branch`. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. The loop creates `docs/qa.md` when missing and marks unknown project facts. With no configured checks, it reports the review as clear but checks as **untested**, and does not recommend a merge. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
+
+For a GitHub PR, run the loop from a local repository checkout. The PR number or URL identifies the exact head and base commits. The controller clones an isolated checkout, runs there, records required GitHub checks, and prints the report and result paths:
+
+```sh
+review-loop run --pr 123 --reviewer-runner github-copilot --fixer-runner codex
+review-loop run --pr 123 --dry-run  # read PR metadata without cloning or model calls
+```
+
+Inspect the isolated checkout and report before any remote write. `publish` rechecks the PR head and base; its options are explicit, and `--yes` is required:
+
+```sh
+review-loop publish --result /path/to/result.json --push-fixes --post-report --yes
+```
+
+`--push-fixes` commits and pushes reviewed local changes only from a ready result. `--post-report` posts one final PR comment and can be used alone. Neither option approves or merges the PR. See the [PR workflow guide](skills/review-loop/references/pr-workflow.md). A [manual GitHub Actions template](templates/github/review-loop-pr.yml) runs the PR loop with Copilot CLI without publishing changes; it requires an organization policy that permits Copilot CLI requests from Actions.
+
+To use an Ollama model for either role, start Ollama, install a suitable local model, and set that role's `provider: ollama` and `model: <installed-model>` in YAML. Set `runner: codex`, `runner: claude-code`, `runner: opencode`, or `runner: github-copilot` independently for each role. Copilot uses a configured `local/<installed-model>` ID. A one-off Claude Code reviewer override is `review-loop run --reviewer-runner claude-code --reviewer-provider ollama --reviewer-model <installed-model>`. The other role can use a different local model or its runner's default provider.
+
+OpenCode is also available as `runner: opencode` for either role, including Ollama models. For example, use `review-loop run --reviewer-runner opencode --reviewer-provider ollama --reviewer-model <installed-model>`. The controller creates project-local OpenCode agent profiles on first use. They give the reviewer read access and the fixer file-edit access; both leave shell checks to the controller. Existing profiles with different content are not overwritten.
+
+GitHub Copilot CLI is available as `runner: github-copilot` for either role. For example, run `review-loop run --reviewer-runner github-copilot --fixer-runner github-copilot`. The reviewer receives read-only tools; the fixer receives file-edit tools. Both have shell and URL tools denied, and the controller runs configured checks. Copilot CLI must be installed and authenticated. See the [live pilot record](docs/review-loop-pilot.md) for what has and has not been verified in this workspace. [Copilot CLI automation](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically)
+
+Run `review-loop run` from a normal terminal when either role uses Claude Code. An active Claude Code session may reject nested `claude -p` calls; the controller detects that context and gives a clear error. The Claude Code plugin can still guide setup and run a loop with Codex roles from within its session.
 
 ## Cut a release
 

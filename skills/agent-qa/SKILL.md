@@ -1,12 +1,12 @@
 ---
 name: agent-qa
-description: Run and report project quality checks across automated tests, web apps, and native desktop apps, including permissions, accessibility, layouts, and data preservation. Use for QA, exploratory testing, bug verification, or acceptance checks in a project with a docs/qa.md guide.
+description: Run and report project quality checks across automated tests, web apps, and native desktop apps, including permissions, accessibility, layouts, and data preservation. Use for QA, exploratory testing, bug verification, or acceptance checks; create a project QA guide when absent.
 license: MIT
 ---
 
 # Project QA
 
-Read the target project's `docs/qa.md` **before running tests or opening its web or desktop app for QA**. Treat that guide and the user's instructions as the source for project commands, environments, roles, fixtures, and preservation rules. If the guide is absent or lacks a necessary permission or data rule, inspect the repository for facts and establish the missing rule before the affected check. Do not turn an unknown into implicit authorization.
+If the target project lacks `docs/qa.md`, create it from this collection's `templates/docs/qa.md` when available. Otherwise create the same sections: test commands, environments and URLs, roles and permissions, fixtures and cleanup, data preservation, browser coverage, desktop coverage, and reporting. Fill only facts verified from project files or the user; mark the rest `TBD`. Then read the project's `docs/qa.md` **before running tests or opening its web or desktop app for QA**. Treat that guide and the user's instructions as the source for project commands, environments, roles, fixtures, and preservation rules. If it lacks a necessary permission or data rule, inspect the repository for facts and establish the missing rule before the affected check. Do not turn an unknown into implicit authorization.
 
 ## Select checks
 

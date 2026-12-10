@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/micsoftware/agent-extensions.git",
+  "skills": [
+    "agent-qa",
+    "review-to-resolution",
+    "review-loop",
+    "release-evidence",
+    "release-orchestrator",
+    "docs-handoff-sync",
+    "app-scaffold"
+  ],
+  "agents": ["codex", "claude-code", "opencode", "github-copilot"]
+}

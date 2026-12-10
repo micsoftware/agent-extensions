@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mic-agent-extensions"
+version = "0.8.0"
+description = "Install MIC Software agent skills and run local review loops"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6,<7"]
+
+[project.urls]
+Repository = "https://github.com/micsoftware/agent-extensions"
+
+[project.scripts]
+review-loop = "review_loop:main"
+mic-agent-extensions = "mic_agent_extensions:main"
+
+[tool.setuptools]
+py-modules = ["review_loop", "mic_agent_extensions"]
