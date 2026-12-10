@@ -9,6 +9,16 @@
       "name": "mic-quality",
       "source": "./plugins/mic-quality",
       "description": "Evidence-based QA and review finding resolution"
+    },
+    {
+      "name": "mic-delivery",
+      "source": "./plugins/mic-delivery",
+      "description": "Release evidence and project handoff"
+    },
+    {
+      "name": "mic-starters",
+      "source": "./plugins/mic-starters",
+      "description": "Composable application starters"
     }
   ]
 }

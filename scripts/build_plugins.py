@@ -6,7 +6,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_SKILLS = {"mic-quality": ("agent-qa", "review-to-resolution")}
+PLUGIN_SKILLS = {
+    "mic-quality": ("agent-qa", "review-to-resolution"),
+    "mic-delivery": ("release-evidence", "docs-handoff-sync"),
+    "mic-starters": ("app-scaffold",),
+}
 PLUGIN_TEMPLATES = {"mic-quality": ("docs/qa.md", "agent-instructions.md")}
 
 

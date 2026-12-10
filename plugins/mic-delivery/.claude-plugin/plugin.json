@@ -1,0 +1,11 @@
+{
+  "name": "mic-delivery",
+  "version": "0.1.0",
+  "description": "Check release evidence and reconcile project documentation with verified work.",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "author": {
+    "name": "MIC Software",
+    "url": "https://github.com/micsoftware"
+  }
+}

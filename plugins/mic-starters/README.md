@@ -1,0 +1,7 @@
+# MIC Starters
+
+Install in Claude Code with `/plugin install mic-starters --marketplace micsoftware/agent-extensions`. Codex installation is documented in the repository README.
+
+This plugin contains `app-scaffold`. Ask Codex to use `$app-scaffold` or Claude Code to use `/mic-starters:app-scaffold`. Name the desired archetype, stack, first user journey, database, worker, and deployment needs. The skill records implemented and deferred components; its bundled generator creates a local ASP.NET Core and React starter when those defaults fit.
+
+The canonical skill folder is in the repository root. Run `python scripts/build_plugins.py` before publishing and `python scripts/build_plugins.py --check` to detect drift.

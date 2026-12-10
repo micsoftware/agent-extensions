@@ -1,6 +1,6 @@
 # agent-extensions
 
-A public source repository for reusable agent skills, plugins, and MCP servers from MIC Software. The skills follow the [Agent Skills format](https://agentskills.io/) and work with skills-compatible coding agents. `mic-quality` is the first plugin pilot; the other skills remain individually installable.
+A public source repository for reusable agent skills, plugins, and MCP servers from MIC Software. The skills follow the [Agent Skills format](https://agentskills.io/) and work with skills-compatible coding agents. The skills are available individually or through three plugin packages.
 
 ## Skills
 
@@ -14,9 +14,15 @@ A public source repository for reusable agent skills, plugins, and MCP servers f
 
 Project-specific operations and protected data rules belong in the project repository, not this public collection.
 
-## MIC Quality plugin pilot
+## Plugins
 
-The [plugin package](plugins/mic-quality) bundles `agent-qa` and `review-to-resolution` for Codex and Claude Code. Its skill copies and QA project templates are generated from the root `skills/` and `templates/` folders. Keep those root folders as the source of truth:
+| Plugin | Bundled skills |
+| --- | --- |
+| [`mic-quality`](plugins/mic-quality) | `agent-qa`, `review-to-resolution` |
+| [`mic-delivery`](plugins/mic-delivery) | `release-evidence`, `docs-handoff-sync` |
+| [`mic-starters`](plugins/mic-starters) | `app-scaffold` |
+
+Plugin skill copies and QA project templates are generated from the root `skills/` and `templates/` folders. Keep those root folders as the source of truth:
 
 ```sh
 python scripts/build_plugins.py
@@ -28,6 +34,8 @@ To install the plugin in Codex from this repository's [marketplace](.agents/plug
 ```sh
 codex plugin marketplace add micsoftware/agent-extensions
 codex plugin add mic-quality@micsoftware
+codex plugin add mic-delivery@micsoftware
+codex plugin add mic-starters@micsoftware
 ```
 
 For Claude Code, use its [marketplace](.claude-plugin/marketplace.json):
@@ -35,11 +43,13 @@ For Claude Code, use its [marketplace](.claude-plugin/marketplace.json):
 ```sh
 claude plugin marketplace add micsoftware/agent-extensions
 claude plugin install mic-quality@micsoftware
+claude plugin install mic-delivery@micsoftware
+claude plugin install mic-starters@micsoftware
 ```
 
-Then invoke `$agent-qa` or `$review-to-resolution` in Codex, or `/mic-quality:agent-qa` or `/mic-quality:review-to-resolution` in Claude Code. See the [plugin guide](plugins/mic-quality/README.md) for project setup. The standalone `gh skill install` instructions below remain available if you want one skill without the plugin.
+Then invoke the skill by name in Codex (for example, `$agent-qa`) or by plugin and skill in Claude Code (for example, `/mic-quality:agent-qa`). Each plugin folder includes a short usage guide. The standalone `gh skill install` instructions below remain available if you want one skill without its plugin.
 
-For organization rollout, a ChatGPT workspace admin can import the GitHub repository under **Admin → Plugins → Add → Import marketplace**, review the imported entry, and assign role access. Claude Code admins can add this repository to managed `extraKnownMarketplaces` and enable `mic-quality@micsoftware`. These are separate organization settings; committing the catalog does not turn the plugin on for every member. The Codex plugin requires a local executor for repository tests and desktop QA; web-only ChatGPT sessions cannot run those checks.
+For organization rollout, a ChatGPT workspace admin can import the GitHub repository under **Admin → Plugins → Add → Import marketplace**, review the imported entries, and assign role access. Claude Code admins can add this repository to managed `extraKnownMarketplaces` and enable the desired `plugin@micsoftware` entries. These are separate organization settings; committing the catalog does not turn the plugins on for every member. These coding plugins require a local executor for repository work; web-only ChatGPT sessions cannot run local builds or desktop QA.
 
 ## Install the skill
 

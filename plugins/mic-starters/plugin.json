@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mic-starters",
+  "version": "0.1.0",
+  "description": "Start SaaS, web, desktop, and AI workflow projects with composable scaffolds.",
+  "author": {
+    "name": "MIC Software",
+    "url": "https://github.com/micsoftware"
+  },
+  "repository": "https://github.com/micsoftware/agent-extensions",
+  "license": "MIT",
+  "keywords": ["scaffold", "starter", "application"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "MIC Starters",
+        "shortDescription": "Composable application starters",
+        "developerName": "MIC Software",
+        "category": "Productivity",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

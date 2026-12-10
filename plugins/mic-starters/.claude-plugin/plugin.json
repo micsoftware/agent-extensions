@@ -1,0 +1,11 @@
+{
+  "name": "mic-starters",
+  "version": "0.1.0",
+  "description": "Start SaaS, web, desktop, and AI workflow projects with composable scaffolds.",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "author": {
+    "name": "MIC Software",
+    "url": "https://github.com/micsoftware"
+  }
+}
