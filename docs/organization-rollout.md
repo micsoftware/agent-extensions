@@ -42,4 +42,6 @@ claude plugin install mic-quality@micsoftware
 claude plugin details mic-quality@micsoftware
 ```
 
-Run one QA request in a project with a populated `docs/qa.md`. Confirm that the report distinguishes synthetic and live checks and does not present blocked or untested checks as passed. For the other packages, verify that Claude lists three skills in `mic-delivery` and one in `mic-starters`; verify their packaged scripts and references are present. Local installation does not establish workspace-wide distribution.
+Run one QA request in a project; the skill should create `docs/qa.md` from the template when it is absent. Confirm that the report distinguishes synthetic and live checks and does not present blocked or untested checks as passed. In a disposable local branch, invoke `review-loop run --dry-run` to verify configuration, then run a bounded reviewer/fixer pilot with known safe checks. Confirm that `mic-quality` lists `agent-qa`, `review-to-resolution`, and `review-loop`; verify their packaged scripts and references are present. For the other packages, verify that Claude lists three skills in `mic-delivery` and one in `mic-starters`. Local installation does not establish workspace-wide distribution.
+
+For OpenCode, install the desired `SKILL.md` folder under `~/.agents/skills/` or `.agents/skills/` and test `@review-loop` discovery. The controller accepts `runner: opencode`, but a live OpenCode runner pilot is still required before organization rollout.

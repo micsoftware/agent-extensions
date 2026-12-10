@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mic-quality",
-  "version": "0.1.1",
-  "description": "Run evidence-based QA and resolve supplied review findings in coding projects.",
+  "version": "0.2.0",
+  "description": "Run evidence-based QA, resolve findings, and automate local review and fix rounds.",
   "author": {
     "name": "MIC Software",
     "url": "https://github.com/micsoftware"
@@ -15,7 +15,7 @@
       "requires_local_executor": true,
       "interface": {
         "displayName": "MIC Quality",
-        "shortDescription": "QA and review resolution for coding projects",
+        "shortDescription": "QA and local review loops for coding projects",
         "developerName": "MIC Software",
         "category": "Productivity",
         "composerIcon": "./assets/icon.png",

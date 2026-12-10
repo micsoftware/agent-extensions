@@ -1,0 +1,2 @@
+include skills/review-loop/scripts/review_loop.py
+include installer/python/mic_agent_extensions.py

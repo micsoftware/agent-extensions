@@ -1,0 +1,49 @@
+# Copy to .github/workflows/ in an organization repository that permits
+# Copilot CLI requests from Actions. Manual dispatch keeps PR code review deliberate.
+name: Local PR review loop
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review in an isolated checkout
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+  copilot-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install controller and Copilot CLI
+        run: |
+          python -m pip install 'git+https://github.com/micsoftware/agent-extensions.git'
+          npm install -g @github/copilot
+      - name: Review PR locally
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          review-loop run --pr '${{ inputs.pr_number }}' \
+            --reviewer-runner github-copilot --fixer-runner github-copilot \
+            --output-dir "$RUNNER_TEMP/review-loop-result"
+      - name: Save local evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-loop-result
+          path: ${{ runner.temp }}/review-loop-result/
+          if-no-files-found: warn
+          retention-days: 7
