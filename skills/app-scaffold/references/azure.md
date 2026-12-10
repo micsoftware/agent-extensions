@@ -1,0 +1,5 @@
+# Azure deployment starter
+
+Azure topology follows the application, not the other way around. Identify which processes need hosting, whether the database is SQL Server or PostgreSQL, whether a queue is necessary, how secrets reach runtime, and whether private networking is required. Prepare `azure.yaml` and Bicep for that actual shape, or use an official azd template as a starting point and review every resource. The [azd template structure](https://learn.microsoft.com/en-us/azure/developer/azure-developer-cli/quickstart-explore-templates) maps source folders in `azure.yaml` to resources defined in `infra/`.
+
+Before provisioning, validate Bicep/azd syntax, configuration names, identity permissions, network exposure, resource SKUs, expected cost, migration behavior, and rollback. Keep credentials out of source control. Azure resource creation, migrations against shared data, and deployment require authorization and environment-specific values. A generated `azure.yaml` without corresponding validated infrastructure is only a plan, not a deployable starter.
