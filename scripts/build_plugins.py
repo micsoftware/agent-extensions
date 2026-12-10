@@ -8,10 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_SKILLS = {
     "mic-quality": ("agent-qa", "review-to-resolution"),
-    "mic-delivery": ("release-evidence", "docs-handoff-sync"),
+    "mic-delivery": ("release-evidence", "docs-handoff-sync", "release-orchestrator"),
     "mic-starters": ("app-scaffold",),
 }
-PLUGIN_TEMPLATES = {"mic-quality": ("docs/qa.md", "agent-instructions.md")}
+PLUGIN_TEMPLATES = {
+    "mic-quality": ("docs/qa.md", "agent-instructions.md"),
+}
 
 
 def files_under(directory: Path) -> dict[Path, bytes]:

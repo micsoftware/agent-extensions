@@ -1,6 +1,6 @@
 # Organization plugin rollout
 
-The source repository is `https://github.com/micsoftware/agent-extensions`. It contains three plugins: `mic-quality`, `mic-delivery`, and `mic-starters`. Their canonical skill sources are in root `skills/`; run `python scripts/build_plugins.py --check` before release. The Codex and Claude Code marketplaces are `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json`.
+The source repository is `https://github.com/micsoftware/agent-extensions`. It contains three plugins: `mic-quality`, `mic-delivery`, and `mic-starters`. `mic-delivery` includes `release-orchestrator` for version changes, tags, and publication, plus `release-evidence` and `docs-handoff-sync`. Their canonical skill sources are in root `skills/`; run `python scripts/build_plugins.py --check` before release. The Codex and Claude Code marketplaces are `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json`.
 
 ## ChatGPT and Codex workspace
 
@@ -42,4 +42,4 @@ claude plugin install mic-quality@micsoftware
 claude plugin details mic-quality@micsoftware
 ```
 
-Run one QA request in a project with a populated `docs/qa.md`. Confirm that the report distinguishes synthetic and live checks and does not present blocked or untested checks as passed. For the other packages, verify that Claude lists two skills in `mic-delivery` and one in `mic-starters`; verify their packaged scripts and references are present. Local installation does not establish workspace-wide distribution.
+Run one QA request in a project with a populated `docs/qa.md`. Confirm that the report distinguishes synthetic and live checks and does not present blocked or untested checks as passed. For the other packages, verify that Claude lists three skills in `mic-delivery` and one in `mic-starters`; verify their packaged scripts and references are present. Local installation does not establish workspace-wide distribution.

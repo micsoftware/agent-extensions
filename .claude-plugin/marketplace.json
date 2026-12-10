@@ -13,7 +13,7 @@
     {
       "name": "mic-delivery",
       "source": "./plugins/mic-delivery",
-      "description": "Release evidence and project handoff"
+      "description": "Versioning, releases, evidence, and handoff"
     },
     {
       "name": "mic-starters",

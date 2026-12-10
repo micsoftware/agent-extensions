@@ -1,7 +1,7 @@
 {
   "name": "mic-delivery",
-  "version": "0.1.0",
-  "description": "Check release evidence and reconcile project documentation with verified work.",
+  "version": "0.2.0",
+  "description": "Cut releases, verify release evidence, and reconcile project documentation.",
   "license": "MIT",
   "icon": "assets/icon.png",
   "author": {

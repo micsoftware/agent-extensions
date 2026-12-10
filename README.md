@@ -9,6 +9,7 @@ A public source repository for reusable agent skills, plugins, and MCP servers f
 | [`agent-qa`](skills/agent-qa/SKILL.md) | Automated, browser, and native desktop QA with evidence reporting. |
 | [`review-to-resolution`](skills/review-to-resolution/SKILL.md) | Resolve supplied review findings with reproductions, fixes, and a finding ledger. |
 | [`release-evidence`](skills/release-evidence/SKILL.md) | Trace a release from intended source through CI, artifact, runtime, and acceptance. |
+| [`release-orchestrator`](skills/release-orchestrator/SKILL.md) | Prepare and publish versioned Git tags, releases, and artifacts. |
 | [`docs-handoff-sync`](skills/docs-handoff-sync/SKILL.md) | Reconcile Help, design docs, trackers, and handoff notes with verified work. |
 | [`app-scaffold`](skills/app-scaffold/SKILL.md) | Start SaaS, web, Windows desktop, or AI workflow projects with selected components. |
 
@@ -19,7 +20,7 @@ Project-specific operations and protected data rules belong in the project repos
 | Plugin | Bundled skills |
 | --- | --- |
 | [`mic-quality`](plugins/mic-quality) | `agent-qa`, `review-to-resolution` |
-| [`mic-delivery`](plugins/mic-delivery) | `release-evidence`, `docs-handoff-sync` |
+| [`mic-delivery`](plugins/mic-delivery) | `release-orchestrator`, `release-evidence`, `docs-handoff-sync` |
 | [`mic-starters`](plugins/mic-starters) | `app-scaffold` |
 
 Plugin skill copies and QA project templates are generated from the root `skills/` and `templates/` folders. Keep those root folders as the source of truth:
@@ -100,7 +101,11 @@ Skills-compatible agents may also select the skill automatically for relevant QA
 
 For desktop QA, describe the app, build, OS, launch method, safe fixtures, and permitted interactions in `docs/qa.md`. Ask, for example, `Use agent-qa to test keyboard navigation and resize behavior in the desktop app.` The agent uses an available, authorized computer-use tool; the skill does not install or grant one. Browser-only checks do not count as native desktop verification.
 
-For the other skills, ask Codex with `$review-to-resolution`, `$release-evidence`, `$docs-handoff-sync`, or `$app-scaffold`. In Claude Code use the corresponding `/skill-name` command. Each skill reads the target project's own instructions and evidence before acting.
+For the other skills, ask Codex with `$review-to-resolution`, `$release-orchestrator`, `$release-evidence`, `$docs-handoff-sync`, or `$app-scaffold`. In Claude Code use the corresponding `/skill-name` command for standalone skills, or `/plugin-name:skill-name` when installed through a plugin. Each skill reads the target project's own instructions and evidence before acting.
+
+## Cut a release
+
+Copy the [release guide template](skills/release-orchestrator/assets/release.md) into the target project's `docs/release.md` and record its real version files, tag pattern, commands, CI, artifacts, and publish gates. Then ask Codex, `Use $release-orchestrator to prepare and publish the next preview release of this project using docs/release.md.` In Claude Code with the plugin, use `/mic-delivery:release-orchestrator`. The skill builds and checks the intended release, creates its project-formatted tag and release when requested, and verifies the remote result. `release-evidence` remains available for verification-only work.
 
 ## Start an application
 

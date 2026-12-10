@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mic-delivery",
-  "version": "0.1.0",
-  "description": "Check release evidence and reconcile project documentation with verified work.",
+  "version": "0.2.0",
+  "description": "Cut releases, verify release evidence, and reconcile project documentation.",
   "author": {
     "name": "MIC Software",
     "url": "https://github.com/micsoftware"
@@ -15,7 +15,7 @@
       "requires_local_executor": true,
       "interface": {
         "displayName": "MIC Delivery",
-        "shortDescription": "Release evidence and project handoff",
+        "shortDescription": "Versioning, releases, evidence, and handoff",
         "developerName": "MIC Software",
         "category": "Productivity",
         "composerIcon": "./assets/icon.png",
