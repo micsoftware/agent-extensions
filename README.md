@@ -1,6 +1,17 @@
 # agent-extensions
 
-A public source repository for reusable agent skills, plugins, and MCP servers from MIC Software. Its first component is the `agent-qa` skill in `skills/agent-qa`. The skill follows the [Agent Skills format](https://agentskills.io/) and works with skills-compatible coding agents. Plugin packaging is deferred until the skill has been used in several projects.
+A public source repository for reusable agent skills, plugins, and MCP servers from MIC Software. The skills follow the [Agent Skills format](https://agentskills.io/) and work with skills-compatible coding agents. Plugin packaging is deferred until the skills have been used in several projects.
+
+## Skills
+
+| Skill | Use it for |
+| --- | --- |
+| [`agent-qa`](skills/agent-qa/SKILL.md) | Automated, browser, and native desktop QA with evidence reporting. |
+| [`review-to-resolution`](skills/review-to-resolution/SKILL.md) | Resolve supplied review findings with reproductions, fixes, and a finding ledger. |
+| [`release-evidence`](skills/release-evidence/SKILL.md) | Trace a release from intended source through CI, artifact, runtime, and acceptance. |
+| [`docs-handoff-sync`](skills/docs-handoff-sync/SKILL.md) | Reconcile Help, design docs, trackers, and handoff notes with verified work. |
+
+Project-specific operations and protected data rules belong in the project repository, not this public collection.
 
 ## Install the skill
 
@@ -11,9 +22,16 @@ gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope use
 gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user
 ```
 
+Replace `agent-qa` with another skill name above. To install every public skill instead:
+
+```sh
+gh skill install micsoftware/agent-extensions --all --agent codex --scope user
+gh skill install micsoftware/agent-extensions --all --agent claude-code --scope user
+```
+
 Run only the command for the agent you use. `gh skill install --help` lists other supported agents. The GitHub CLI skill commands are currently in preview.
 
-For a manual install, clone this repository and copy the entire `skills/agent-qa` folder into your agent's personal skills directory. On Windows, from this repository in PowerShell:
+For a manual install, clone this repository and copy the entire chosen `skills/<name>` folder into your agent's personal skills directory. On Windows, this example installs `agent-qa` from the repository in PowerShell:
 
 ```powershell
 $sourceSkill = (Resolve-Path .\skills\agent-qa).Path
@@ -41,6 +59,8 @@ The project guide records commands, URLs, desktop app builds, roles, fixtures, a
 Skills-compatible agents may also select the skill automatically for relevant QA requests. The skill does not supply project URLs, credentials, or permission to change live data; those come from the project's guide and the user's instructions. If your agent lacks automatic skill discovery, point it at `skills/agent-qa/SKILL.md` and the project's `docs/qa.md` explicitly.
 
 For desktop QA, describe the app, build, OS, launch method, safe fixtures, and permitted interactions in `docs/qa.md`. Ask, for example, `Use agent-qa to test keyboard navigation and resize behavior in the desktop app.` The agent uses an available, authorized computer-use tool; the skill does not install or grant one. Browser-only checks do not count as native desktop verification.
+
+For the other skills, ask Codex with `$review-to-resolution`, `$release-evidence`, or `$docs-handoff-sync`. In Claude Code use `/review-to-resolution`, `/release-evidence`, or `/docs-handoff-sync`. Each skill reads the target project's own instructions and evidence before acting.
 
 ## Validate
 
