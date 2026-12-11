@@ -2,6 +2,8 @@
 
 This plugin bundles `agent-qa`, `review-to-resolution`, and `review-loop`. The canonical skill sources are in the repository's root `skills/` directory. Run `python scripts/build_plugins.py` from the repository root before publishing and `python scripts/build_plugins.py --check` in validation.
 
+Full usage guides: [QA](https://github.com/micsoftware/agent-extensions/blob/main/docs/skills/agent-qa.md), [resolving findings](https://github.com/micsoftware/agent-extensions/blob/main/docs/skills/review-to-resolution.md), and [running a review loop](https://github.com/micsoftware/agent-extensions/blob/main/docs/skills/review-loop.md).
+
 Install from Claude Code with `/plugin install mic-quality --marketplace micsoftware/agent-extensions`, or use the Codex and CLI commands in the repository README.
 
 For a new project, the QA skill or review-loop controller creates `docs/qa.md` from the template if it is missing. Fill in its actual test commands, URLs, roles, fixtures, and preservation rules, and add `templates/agent-instructions.md` to the project's agent instructions. Unknown permissions or data rules remain unverified. The QA skill reads the guide before testing and uses an available authorized browser or native computer-use tool when UI checks are requested.
