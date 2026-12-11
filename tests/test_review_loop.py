@@ -52,6 +52,15 @@ class ReviewLoopTests(unittest.TestCase):
         with self.assertRaisesRegex(review_loop.LoopError, "text after"):
             review_loop.parse_review(raw)
 
+    def test_claude_usage_limit_is_reported_from_saved_stdout(self) -> None:
+        result = subprocess.CompletedProcess(["claude"], 1, "You've hit your 5-hour limit · resets 1pm\n", "")
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "review-009.json"
+            with patch.object(review_loop.shutil, "which", return_value="claude"), patch.object(review_loop.subprocess, "run", return_value=result):
+                with self.assertRaisesRegex(review_loop.LoopError, "usage limit"):
+                    review_loop.run_agent("reviewer", {"runner": "claude-code", "provider": "default", "model": None}, "Review", self.repo, output)
+            self.assertIn("5-hour limit", (output.parent / "review-009.stdout.txt").read_text(encoding="utf-8"))
+
     def test_no_github_checks_is_an_empty_list(self) -> None:
         completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "no checks reported on the 'pilot' branch\n")
         with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):

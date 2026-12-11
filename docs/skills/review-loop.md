@@ -34,6 +34,8 @@ For a large branch, run `review-loop run --dry-run` first. When the QA guide exi
 
 If a local run stops partway through its first reviewer round, preview reuse with `review-loop run --resume-from PATH --dry-run`, then use `review-loop run --resume-from PATH` with the artifact directory printed by that run. The preview shows reusable and remaining reviewer passes without model calls. The run reuses only a contiguous prefix of complete reviewer outputs and writes a new artifact directory, leaving the old one intact. Resume is refused when the branch, base, configuration, HEAD, worktree fingerprint, or recorded reviewer prompts differ. It is not available in PR mode or after a completed review round. An incomplete reviewer pass is retried; reused passes alone do not establish a complete review.
 
+If the reviewer CLI exits because it hit a usage limit, inspect the saved stdout for its reset time. Resume only after the limit resets and a dry run confirms the same reviewed state. Changing `.review-loop.yaml`, switching branches, or adding files can invalidate the saved passes; keep those changes if they matter and start a new review instead.
+
 ## Run it directly from a terminal
 
 ```sh
