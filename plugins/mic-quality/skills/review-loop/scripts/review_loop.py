@@ -898,17 +898,51 @@ def init_config(args: argparse.Namespace) -> int:
         if not 1 <= config["policy"]["max_rounds"] <= 20:
             raise LoopError("Maximum rounds must be between 1 and 20")
     lines = [
-        "# Optional local review-loop configuration. The CLI uses defaults when absent.",
+        "# Optional project settings for `review-loop run`; omit this file to use defaults.",
+        "# Run commands from the project root. Edit the QA guide before live testing.",
+        "# Configuration format version. Keep at 1 for this controller.",
         "version: 1",
+        "# Local branch to compare with the current branch (usually main or master).",
         f"base_branch: {config['base_branch']}",
     ]
     for role in ("reviewer", "fixer"):
         model = json.dumps(config[role]["model"])
-        lines += [f"{role}:", f"  runner: {config[role]['runner']}", f"  provider: {config[role]['provider']}", f"  model: {model}"]
+        lines += [
+            f"# {role.title()}: {'reads and reports findings' if role == 'reviewer' else 'edits files to address findings'}.",
+            f"{role}:",
+            "  # Installed CLI: codex, claude-code, opencode, or github-copilot.",
+            f"  runner: {config[role]['runner']}",
+            "  # default uses the CLI's provider; ollama uses a local Ollama model.",
+            f"  provider: {config[role]['provider']}",
+            "  # null uses the CLI's configured model. Ollama requires an installed model",
+            "  # from `ollama list` (for Copilot, use its local/MODEL ID).",
+            f"  model: {model}",
+        ]
     lines += [
-        "policy:", "  blocking_severities: [high, medium]", "  allow_with_recorded_reason: [low, very-low]",
-        f"  max_rounds: {config['policy']['max_rounds']}", "  stop_if_no_progress: true",
-        "checks:", "  qa_guide: docs/qa.md", "  commands: []  # Add verified safe project test commands here", "  timeout_seconds: 900", "",
+        "# Decide which findings prevent a ready-for-merge-review recommendation.",
+        "policy:",
+        "  # These findings must be fixed; never accept them with a reason alone.",
+        "  blocking_severities: [high, medium]",
+        "  # These may remain only with a specific recorded acceptance reason.",
+        "  # Together, the two lists must cover high, medium, low, and very-low.",
+        "  allow_with_recorded_reason: [low, very-low]",
+        "  # Maximum reviewer/fixer cycles, from 1 to 20.",
+        f"  max_rounds: {config['policy']['max_rounds']}",
+        "  # Stop when the fixer makes no observable file changes.",
+        "  stop_if_no_progress: true",
+        "# Run safe, project-specific checks after a review has no blocking findings.",
+        "checks:",
+        "  # Project QA instructions; created with unknown facts if absent.",
+        "  qa_guide: docs/qa.md",
+        "  # Commands run from the project root in the OS's default shell.",
+        "  # An empty list leaves checks untested and prevents a ready recommendation.",
+        "  commands: []",
+        "  # To add a check, replace [] with the indented entries below:",
+        "  #   - command: dotnet test",
+        "  #     verification: synthetic  # Fixture or local test; use live only for an authorized live check.",
+        "  # Maximum seconds for each command before it fails.",
+        "  timeout_seconds: 900",
+        "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
     guide, created = ensure_qa_guide(repo, "docs/qa.md")
