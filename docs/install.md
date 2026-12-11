@@ -32,6 +32,53 @@ The installers use [the shared manifest](../install-manifest.json) and copy skil
 
 GitHub Copilot CLI project skills go to `.github/skills/`; personal skills go to `~/.copilot/skills/`. Use `/skills reload` and `/skills list` in Copilot CLI after installing. OpenCode reads project skills from `.agents/skills/` or personal skills from `~/.agents/skills/`. [Copilot skill setup](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [OpenCode skill discovery](https://opencode.ai/docs/skills/)
 
+## Update an existing installation
+
+First check how you installed the skills: a standalone skill copy, a Codex or Claude Code plugin, or the Python `review-loop` command. Updating one does not update the others. Run project-scoped commands from the target project and keep the same `--agent` and `--scope` choices you used to install. Review local edits to installed skill folders before replacing them; `--force` overwrites those files.
+
+### Standalone skills from this repository's installer
+
+To move a project install to v0.8.3, run **one** of these commands from that project. Replace `--scope project` with `--scope user` for a personal install. Supply `--agent` so the installer updates the intended agent without prompting; repeat it for each agent you use. Add `--skill NAME` if you installed only selected skills.
+
+```sh
+npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project --agent codex --force --yes
+uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project --agent codex --force --yes
+```
+
+The package version selects the installer code; `--ref` selects the skill files. Change **both** pins when moving to a newer release. A newly invoked `npx` or `uvx` command uses the requested package version; it does not upgrade an older package installed separately. The same commands work for Claude Code, OpenCode, or Copilot CLI by changing `--agent`. If you intentionally pin a project to an older release, update its setup script or documentation when the team is ready, then run the project's normal checks.
+
+If you installed with `gh skill install`, run `gh skill list --scope project` (or `--scope user`) to inspect it. `gh skill update --dry-run` previews updates, but **pinned skills are skipped**. To retain a version pin, reinstall a chosen skill with `gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope project --pin v0.8.3 --force`, changing the skill, agent, and scope to match your install. To switch to automatic latest-version updates, use `gh skill update --unpin`; this clears the pin. Manually copied skills must be recopied from the new tag.
+
+### Plugins
+
+For Claude Code, refresh the marketplace and update each installed plugin, then restart Claude Code:
+
+```sh
+claude plugin marketplace update micsoftware
+claude plugin update mic-quality@micsoftware
+```
+
+Repeat the second command for `mic-delivery` or `mic-starters` if installed. For Codex, refresh the marketplace snapshot, check the installed version with `codex plugin list --marketplace micsoftware`, and replace an older plugin with the current marketplace version:
+
+```sh
+codex plugin marketplace upgrade micsoftware
+codex plugin remove mic-quality@micsoftware
+codex plugin add mic-quality@micsoftware
+```
+
+Repeat the last two commands for other installed plugins as needed, then restart the agent. Preserve any local plugin configuration before removal. Plugin versions are independent of the npm and PyPI installer versions; v0.8.3 includes `mic-quality` 0.2.2, while the other plugin packages did not change.
+
+### Python `review-loop` command
+
+If you installed the command persistently with pip, upgrade it in the same Python environment where you run it. If you installed it as a uv tool, upgrade that tool instead:
+
+```sh
+python -m pip install --upgrade mic-agent-extensions==0.8.3
+uv tool upgrade mic-agent-extensions
+```
+
+Check with `python -m pip show mic-agent-extensions` or `uv tool list`, then run `review-loop run --help`. A `uvx --from mic-agent-extensions==0.8.3 ...` invocation selects that version for one run; it does not upgrade a persistent pip or uv-tool install. Updating the Python command does not refresh skill folders or plugins, so update those separately if you use them.
+
 ## Other installation methods
 
 With a recent GitHub CLI, install one skill for an agent:
