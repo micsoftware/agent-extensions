@@ -464,6 +464,7 @@ def parse_review(raw: str) -> dict[str, Any]:
 def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
                              config: dict[str, Any], prompts: list[str]) -> list[Path]:
     """Reuse only a complete prefix from an unchanged, blocked first round."""
+    repo = repo.resolve()
     try:
         previous = json.loads((source / "result.json").read_text(encoding="utf-8"))
         previous_config = json.loads((source / "config.json").read_text(encoding="utf-8"))
