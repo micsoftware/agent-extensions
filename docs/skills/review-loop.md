@@ -4,7 +4,7 @@
 
 ## Run it from an agent chat
 
-Open your feature branch in the target project. Install the skill and Python controller if needed (`python -m pip install mic-agent-extensions==0.8.3`). If you already have an older version, [update the Python command and the installed skill separately](../install.md#update-an-existing-installation). Then paste this into Codex:
+Open your feature branch in the target project. Install the skill and Python controller if needed (`python -m pip install mic-agent-extensions==0.8.4`). If you already have an older version, [update the Python command and the installed skill separately](../install.md#update-an-existing-installation). Then paste this into Codex:
 
 ```text
 Use $review-loop to review and fix my current branch against main. Read the project agent instructions and docs/qa.md first. Use the reviewer, fixer, severity policy, and safe checks in .review-loop.yaml if it exists. Show the resolved settings with a dry run, then run the loop. Report each round's findings by severity, the changes made, check results with synthetic or live labels, the report path, and any remaining merge gate. Do not push or merge.
@@ -31,6 +31,8 @@ Read the project's `docs/qa.md` before configuring `checks.commands`. The contro
 The default policy blocks High and Medium findings and permits a remaining Low or Very Low finding only with a specific recorded reason. It stops after four rounds or when the fixer makes no observable progress. Changing this policy in YAML does not waive project permission rules.
 
 For a large branch, run `review-loop run --dry-run` first. When the QA guide exists, it shows estimated reviewer passes and prompt characters per round without model calls. The default limit is eight passes per round; a larger plan stops before calling a model. After reviewing the estimate, set `policy.max_review_passes` in YAML or pass `--max-review-passes N` to opt into more calls. A narrower branch or base may be cheaper and easier to review. The controller retains each pass's output, and every pass must complete before it combines findings or recommends merge review. In PR mode, no required GitHub checks means an empty required-check list, not a passing local test. The PR's isolated checkout needs its own committed `docs/qa.md` and check configuration; files present only in your source checkout are not copied in.
+
+If a local run stops partway through its first reviewer round, preview reuse with `review-loop run --resume-from PATH --dry-run`, then use `review-loop run --resume-from PATH` with the artifact directory printed by that run. The preview shows reusable and remaining reviewer passes without model calls. The run reuses only a contiguous prefix of complete reviewer outputs and writes a new artifact directory, leaving the old one intact. Resume is refused when the branch, base, configuration, HEAD, worktree fingerprint, or recorded reviewer prompts differ. It is not available in PR mode or after a completed review round. An incomplete reviewer pass is retried; reused passes alone do not establish a complete review.
 
 ## Run it directly from a terminal
 

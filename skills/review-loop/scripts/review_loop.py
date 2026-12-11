@@ -433,20 +433,18 @@ def run_agent(role: str, settings: dict[str, Any], prompt: str, repo: Path, outp
 
 def parse_review(raw: str) -> dict[str, Any]:
     candidate = raw.strip()
-    if candidate.startswith("```" ):
-        candidate = candidate.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    first_brace = candidate.find("{")
+    fence = re.search(r"```(?:json)?\s*\n", candidate[:first_brace], flags=re.IGNORECASE) if first_brace >= 0 else None
+    start = candidate.find("{", fence.end() if fence else 0)
+    if start < 0:
+        raise LoopError("Reviewer did not return valid JSON")
     try:
-        review = json.loads(candidate)
-    except (ValueError, IndexError) as exc:
-        start = candidate.find("{")
-        if start < 0:
-            raise LoopError("Reviewer did not return valid JSON") from exc
-        try:
-            review, end = json.JSONDecoder().raw_decode(candidate[start:])
-        except ValueError as nested:
-            raise LoopError("Reviewer did not return valid JSON") from nested
-        if candidate[start + end:].strip():
-            raise LoopError("Reviewer included text after the JSON result") from exc
+        review, end = json.JSONDecoder().raw_decode(candidate[start:])
+    except ValueError as exc:
+        raise LoopError("Reviewer did not return valid JSON") from exc
+    suffix = candidate[start + end:].strip()
+    if suffix and (suffix != "```" or not fence):
+        raise LoopError("Reviewer included text after the JSON result")
     if not isinstance(review, dict) or review.get("review_status") not in {"complete", "blocked"} or not isinstance(review.get("summary"), str) or not isinstance(review.get("findings"), list):
         raise LoopError("Reviewer output must have review_status, summary, and findings")
     ids: set[str] = set()
@@ -461,6 +459,57 @@ def parse_review(raw: str) -> dict[str, Any]:
             raise LoopError(f"Duplicate reviewer finding ID: {finding['id']}")
         ids.add(finding["id"])
     return review
+
+
+def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
+                             config: dict[str, Any], prompts: list[str]) -> list[Path]:
+    """Reuse only a complete prefix from an unchanged, blocked first round."""
+    try:
+        previous = json.loads((source / "result.json").read_text(encoding="utf-8"))
+        previous_config = json.loads((source / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise LoopError("Resume source needs readable result.json and config.json") from exc
+    expected_parent = hashlib.sha256(str(repo).encode()).hexdigest()[:12]
+    same_repo = previous.get("repo") == str(repo) if previous.get("repo") else source.parent.name == expected_parent
+    if not same_repo or previous.get("branch") != branch or previous.get("base") != base:
+        raise LoopError("Resume source belongs to a different repository, branch, or base")
+    if previous_config != config:
+        raise LoopError("Review configuration changed since the saved run; start a new review")
+    if previous.get("status") != "blocked" or previous.get("rounds") != []:
+        raise LoopError("Only a blocked run with no completed review round can be resumed")
+    if previous.get("final_head") != git(repo, "rev-parse", "HEAD") or previous.get("final_worktree_fingerprint") != worktree_fingerprint(repo, base):
+        raise LoopError("The reviewed HEAD or worktree changed; start a new review")
+    if not prompts:
+        raise LoopError("No reviewer passes are available to resume")
+    prior_round = source / "round-01"
+    prompt_hashes = prior_round / "prompt-sha256.json"
+    if prompt_hashes.is_file():
+        try:
+            recorded_hashes = json.loads(prompt_hashes.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise LoopError("Saved reviewer prompt hashes are unreadable") from exc
+        current_hashes = [hashlib.sha256(prompt.encode("utf-8")).hexdigest() for prompt in prompts]
+        if recorded_hashes != current_hashes:
+            raise LoopError("Reviewer prompts changed since the saved run; start a new review")
+    elif previous.get("reason") != "Reviewer included text after the JSON result":
+        raise LoopError("This older run has no reviewer prompt hashes and cannot be resumed safely")
+    if len(list(prior_round.glob("review-???.json"))) > len(prompts):
+        raise LoopError("Saved reviewer output count exceeds the current review plan")
+    saved: list[Path] = []
+    for index in range(1, len(prompts) + 1):
+        output = prior_round / (f"review-{index:03d}.json" if len(prompts) > 1 else "review.json")
+        if not output.is_file():
+            break
+        try:
+            part = parse_review(output.read_text(encoding="utf-8"))
+        except (LoopError, OSError):
+            break
+        if part["review_status"] != "complete":
+            break
+        saved.append(output)
+    if not saved:
+        raise LoopError("Resume source has no complete reviewer pass to reuse")
+    return saved
 
 
 def ensure_ollama_models(config: dict[str, Any]) -> None:
@@ -675,6 +724,8 @@ def write_report(final: dict[str, Any], path: Path) -> None:
         return str(value).replace("|", "\\|").replace("\n", " ")
 
     lines = ["# Local review loop", "", f"- Branch: `{final['branch']}`", f"- Base: `{final['base']}`", f"- Final HEAD: `{final['final_head']}`", f"- Final worktree fingerprint: `{final['final_worktree_fingerprint']}`", f"- Result: **{final['status']}**"]
+    if final.get("resumed_from"):
+        lines.append(f"- Resumed from: `{final['resumed_from']}`; reused {final['reused_review_passes']} completed first-round reviewer passes")
     if final.get("pr"):
         pr = final["pr"]
         lines += [f"- Pull request: {pr['url']}", f"- Reviewed PR head: `{pr['headRefOid']}`", f"- Reviewed PR base: `{pr['baseRefOid']}`", f"- Isolated checkout: `{pr['checkout']}`"]
@@ -739,6 +790,11 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
     if git(repo, "diff", "--name-only", "--diff-filter=U"):
         raise LoopError("Resolve merge conflicts before running the review loop")
     guide_path = (repo / config["checks"]["qa_guide"]).resolve()
+    resume_source = Path(args.resume_from).resolve() if getattr(args, "resume_from", None) else None
+    if resume_source and pr_context:
+        raise LoopError("--resume-from is currently supported for local branch runs only")
+    if resume_source and not guide_path.is_file():
+        raise LoopError("The QA guide from the saved run is missing; start a new review")
     if args.dry_run:
         plan: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "config": config,
                                 "qa_guide_exists": guide_path.exists()}
@@ -746,6 +802,10 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             prompts = review_prompts(repo, base, guide_path, None, config["reviewer"]["runner"])
             plan["review_passes_per_round"] = len(prompts)
             plan["review_prompt_chars_per_round"] = sum(map(len, prompts))
+            if resume_source:
+                saved = resumable_review_outputs(resume_source, repo, branch, base, config, prompts)
+                plan["reusable_review_passes"] = len(saved)
+                plan["remaining_reviewer_passes"] = len(prompts) - len(saved)
         else:
             plan["review_passes_per_round"] = None
             plan["review_plan_note"] = "Create and fill the QA guide before planning reviewer passes"
@@ -761,6 +821,10 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
         if not shutil.which(executable):
             raise LoopError(f"{executable} CLI is not installed or is not on PATH")
     ensure_ollama_models(config)
+    saved_outputs: list[Path] = []
+    if resume_source:
+        prompts = review_prompts(repo, base, guide, None, config["reviewer"]["runner"])
+        saved_outputs = resumable_review_outputs(resume_source, repo, branch, base, config, prompts)
     created_agents = ensure_opencode_agents(repo, config)
     for agent_path in created_agents:
         print(f"Created OpenCode agent profile: {agent_path}")
@@ -771,7 +835,11 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     (run_dir / "review-schema.json").write_text(json.dumps(REVIEW_SCHEMA, indent=2), encoding="utf-8")
     print(f"Reviewing {branch} against {base}; artifacts: {run_dir}")
-    final: dict[str, Any] = {"branch": branch, "base": base, "status": "blocked", "rounds": [], "qa_guide_created": created}
+    final: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "status": "blocked", "rounds": [], "qa_guide_created": created}
+    if resume_source:
+        final["resumed_from"] = str(resume_source)
+        final["reused_review_passes"] = len(saved_outputs)
+        print(f"Reusing {len(saved_outputs)} complete reviewer passes from {resume_source}")
     if pr_context:
         final["pr"] = pr_context
     prior: dict[str, Any] | None = None
@@ -779,8 +847,15 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
         for number in range(1, config["policy"]["max_rounds"] + 1):
             round_dir = run_dir / f"round-{number:02d}"
             round_dir.mkdir()
+            if number == 1:
+                for saved in saved_outputs:
+                    for suffix in ("", ".stdout.txt", ".stderr.txt"):
+                        prior_file = saved if not suffix else saved.with_name(saved.stem + suffix)
+                        if prior_file.is_file():
+                            shutil.copy2(prior_file, round_dir / prior_file.name)
             before_review = worktree_fingerprint(repo, base)
             prompts = review_prompts(repo, base, guide, prior, config["reviewer"]["runner"])
+            (round_dir / "prompt-sha256.json").write_text(json.dumps([hashlib.sha256(prompt.encode("utf-8")).hexdigest() for prompt in prompts], indent=2), encoding="utf-8")
             if len(prompts) > config["policy"]["max_review_passes"]:
                 raise LoopError(f"Review needs {len(prompts)} passes per round, above the configured limit of {config['policy']['max_review_passes']}. Inspect `review-loop run --dry-run`, then raise policy.max_review_passes or pass --max-review-passes if you accept the model cost")
             if len(prompts) > 1:
@@ -788,9 +863,10 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             findings: list[dict[str, Any]] = []
             summaries: list[str] = []
             for index, prompt in enumerate(prompts, 1):
-                print(f"Round {number}: reviewer" + (f" pass {index}/{len(prompts)}" if len(prompts) > 1 else ""))
+                reused = number == 1 and index <= len(saved_outputs)
+                print(f"Round {number}: reviewer" + (f" pass {index}/{len(prompts)}" if len(prompts) > 1 else "") + (" (reused)" if reused else ""))
                 output = round_dir / (f"review-{index:03d}.json" if len(prompts) > 1 else "review.json")
-                raw = run_agent("reviewer", config["reviewer"], prompt, repo, output, run_dir / "review-schema.json")
+                raw = output.read_text(encoding="utf-8") if reused else run_agent("reviewer", config["reviewer"], prompt, repo, output, run_dir / "review-schema.json")
                 if worktree_fingerprint(repo, base) != before_review:
                     raise LoopError("Reviewer changed the worktree; inspect it before continuing")
                 part = parse_review(raw)
@@ -1068,6 +1144,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fixer-model")
     run.add_argument("--max-rounds", type=int)
     run.add_argument("--max-review-passes", type=int, help="Maximum reviewer passes per round (default: 8)")
+    run.add_argument("--resume-from", help="Reuse completed first-round reviewer passes from a blocked local run directory if the reviewed state is unchanged")
     run.add_argument("--output-dir", help="New directory outside the reviewed repo for evidence")
     run.add_argument("--dry-run", action="store_true", help="Show resolved configuration without starting agents or writing files")
     publish = sub.add_parser("publish", help="Explicitly push reviewed PR fixes or post one final report")
@@ -1081,6 +1158,8 @@ def main(argv: list[str] | None = None) -> int:
             return init_config(args)
         if args.command == "publish":
             return publish_pr(args)
+        if args.resume_from and (args.pr or args.output_dir):
+            raise LoopError("--resume-from cannot be combined with --pr or --output-dir")
         return run_pr(args) if args.pr else run_loop(args)
     except (LoopError, ValueError, OSError, KeyError) as exc:
         print(f"review-loop: {exc}", file=sys.stderr)
