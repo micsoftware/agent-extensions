@@ -822,9 +822,11 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             raise LoopError(f"{executable} CLI is not installed or is not on PATH")
     ensure_ollama_models(config)
     saved_outputs: list[Path] = []
+    saved_fingerprint: str | None = None
     if resume_source:
         prompts = review_prompts(repo, base, guide, None, config["reviewer"]["runner"])
         saved_outputs = resumable_review_outputs(resume_source, repo, branch, base, config, prompts)
+        saved_fingerprint = json.loads((resume_source / "result.json").read_text(encoding="utf-8"))["final_worktree_fingerprint"]
     created_agents = ensure_opencode_agents(repo, config)
     for agent_path in created_agents:
         print(f"Created OpenCode agent profile: {agent_path}")
@@ -854,6 +856,8 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
                         if prior_file.is_file():
                             shutil.copy2(prior_file, round_dir / prior_file.name)
             before_review = worktree_fingerprint(repo, base)
+            if number == 1 and saved_fingerprint and before_review != saved_fingerprint:
+                raise LoopError("The reviewed worktree changed while preparing the resumed run")
             prompts = review_prompts(repo, base, guide, prior, config["reviewer"]["runner"])
             (round_dir / "prompt-sha256.json").write_text(json.dumps([hashlib.sha256(prompt.encode("utf-8")).hexdigest() for prompt in prompts], indent=2), encoding="utf-8")
             if len(prompts) > config["policy"]["max_review_passes"]:
