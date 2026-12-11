@@ -30,6 +30,8 @@ Read the project's `docs/qa.md` before configuring `checks.commands`. The contro
 
 The default policy blocks High and Medium findings and permits a remaining Low or Very Low finding only with a specific recorded reason. It stops after four rounds or when the fixer makes no observable progress. Changing this policy in YAML does not waive project permission rules.
 
+For a large branch, run `review-loop run --dry-run` first. When the QA guide exists, it shows estimated reviewer passes and prompt characters per round without model calls. The default limit is eight passes per round; a larger plan stops before calling a model. After reviewing the estimate, set `policy.max_review_passes` in YAML or pass `--max-review-passes N` to opt into more calls. A narrower branch or base may be cheaper and easier to review. The controller retains each pass's output, and every pass must complete before it combines findings or recommends merge review. In PR mode, no required GitHub checks means an empty required-check list, not a passing local test. The PR's isolated checkout needs its own committed `docs/qa.md` and check configuration; files present only in your source checkout are not copied in.
+
 ## Run it directly from a terminal
 
 ```sh

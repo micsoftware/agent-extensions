@@ -17,6 +17,7 @@ policy:
   blocking_severities: [high, medium]
   allow_with_recorded_reason: [low, very-low]
   max_rounds: 4
+  max_review_passes: 8  # cap model review calls per round; plan with --dry-run first
   stop_if_no_progress: true
 checks:
   qa_guide: docs/qa.md
