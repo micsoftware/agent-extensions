@@ -14,10 +14,10 @@ Install the **mic-quality** plugin for QA and code review. Run the commands for 
 For OpenCode or GitHub Copilot, run the published installer from your project directory. It asks which agent to target and installs all seven skills by default:
 
 ```sh
-npx --yes @micsoftware/agent-extensions@0.8.1 install --ref v0.8.1 --scope project
+npx --yes @micsoftware/agent-extensions@0.8.2 install --ref v0.8.2 --scope project
 ```
 
-The Python equivalent is `uvx --from mic-agent-extensions==0.8.1 mic-agent-extensions install --ref v0.8.1 --scope project`. Both commands need Git to download the skills. Add `--skill agent-qa` to install just one skill. Omit `--ref v0.8.1` to install skills from the latest `main` branch. The package version pins the installer; `--ref` pins the skill content.
+The Python equivalent is `uvx --from mic-agent-extensions==0.8.2 mic-agent-extensions install --ref v0.8.2 --scope project`. Both commands need Git to download the skills. Add `--skill agent-qa` to install just one skill. Omit `--ref v0.8.2` to install skills from the latest `main` branch. The package version pins the installer; `--ref` pins the skill content.
 
 Check the installation with `codex plugin list --marketplace micsoftware`, `claude plugin list`, or `gh skill list --scope project`, as appropriate. In Codex, ask **“Use the agent-qa skill to test this project; read docs/qa.md first.”** In Claude Code with the plugin, use `/mic-quality:agent-qa Test this project; read docs/qa.md first.` See [project setup](#set-up-a-project) and [more examples](#use-the-skills).
 
@@ -72,11 +72,11 @@ uvx --from git+https://github.com/micsoftware/agent-extensions.git mic-agent-ext
 npx --yes --package=github:micsoftware/agent-extensions mic-agent-extensions install
 ```
 
-Version 0.8.1 is published on [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.1/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.1). From your target project, use either registry installer:
+The v0.8.2 release uses [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.2/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.2). These pinned commands work after both registries publish the version. From your target project, run either installer:
 
 ```sh
-uvx --from mic-agent-extensions==0.8.1 mic-agent-extensions install --ref v0.8.1
-npx --yes @micsoftware/agent-extensions@0.8.1 install --ref v0.8.1
+uvx --from mic-agent-extensions==0.8.2 mic-agent-extensions install --ref v0.8.2
+npx --yes @micsoftware/agent-extensions@0.8.2 install --ref v0.8.2
 ```
 
 Omit the package version pin to use the latest installer release, and omit `--ref` to install skill content from the current default branch. Both installers prompt for target coding agents in an interactive terminal. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Run the npm command from the target project, not this package's source checkout.
@@ -114,15 +114,15 @@ See [the organization rollout guide](docs/organization-rollout.md) for the exact
 With a recent GitHub CLI, install the skill for your agent. Use `--scope project` instead of `--scope user` to install only in the current project.
 
 ```sh
-gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user --pin v0.8.1
-gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user --pin v0.8.1
+gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user --pin v0.8.2
+gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user --pin v0.8.2
 ```
 
 Replace `agent-qa` with another skill name above. To install every public skill instead:
 
 ```sh
-gh skill install micsoftware/agent-extensions --all --agent codex --scope user --pin v0.8.1
-gh skill install micsoftware/agent-extensions --all --agent claude-code --scope user --pin v0.8.1
+gh skill install micsoftware/agent-extensions --all --agent codex --scope user --pin v0.8.2
+gh skill install micsoftware/agent-extensions --all --agent claude-code --scope user --pin v0.8.2
 ```
 
 Run only the command for the agent you use. `gh skill install --help` lists other supported agents. Remove `--pin` to install the latest repository tag. The GitHub CLI skill commands are currently in preview.
@@ -193,7 +193,7 @@ The skill checks current source before accepting a reviewer's proposed cause, re
 
 ## Run a local review loop
 
-The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.1`, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
+The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.2` after publication, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
 
 ```sh
 review-loop run                # review and fix the current branch using defaults
