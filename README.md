@@ -7,10 +7,10 @@ Reusable coding-agent skills and plugins from MIC Software. The seven skills fol
 Run the installer from the project where you want the skills. It asks which coding agent to target and installs all seven skills by default:
 
 ```sh
-npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project
+npx --yes @micsoftware/agent-extensions@0.8.4 install --ref v0.8.4 --scope project
 ```
 
-Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. These commands copy skill files. To run `review-loop`, also install its Python command with `python -m pip install mic-agent-extensions==0.8.3`. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
+Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.4 mic-agent-extensions install --ref v0.8.4 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. These commands copy skill files. To run `review-loop`, also install its Python command with `python -m pip install mic-agent-extensions==0.8.4`. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
 
 **Already installed an older version?** If you use `review-loop` with a project skill, [run both update commands](docs/install.md#using-review-loop-with-a-codex-project-skill-run-both-commands): one updates the skill files and the other updates the Python executable. Other install methods have their own steps in the [update guide](docs/install.md#update-an-existing-installation).
 
