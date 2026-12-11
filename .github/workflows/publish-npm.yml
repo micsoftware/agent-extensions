@@ -84,3 +84,30 @@ jobs:
           npm pack --dry-run --json
       - name: Publish to npm
         run: npm publish --access public
+      - name: Wait for public registry and test install
+        timeout-minutes: 20
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          registry_url="https://registry.npmjs.org/%40micsoftware%2fagent-extensions/$version"
+          ready=false
+          for attempt in $(seq 1 90); do
+            status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$registry_url?verify=$GITHUB_RUN_ID-$attempt" || true)"
+            if [ "$status" = 200 ]; then
+              ready=true
+              break
+            fi
+            echo "npm $version is not installable yet (HTTP $status, attempt $attempt/90)"
+            sleep 10
+          done
+          if [ "$ready" != true ]; then
+            echo "npm $version did not become available within 15 minutes" >&2
+            exit 1
+          fi
+          project="$(mktemp -d)"
+          export npm_config_cache="$(mktemp -d)"
+          printf '{"name":"npm-release-smoke","private":true}\n' > "$project/package.json"
+          cd "$project"
+          npx --yes "@micsoftware/agent-extensions@$version" install --ref "$RELEASE_TAG" --agent codex --skill agent-qa --scope project --yes
+          test -f .codex/skills/agent-qa/SKILL.md
