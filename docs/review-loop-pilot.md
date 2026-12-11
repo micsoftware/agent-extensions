@@ -52,3 +52,9 @@ The `agent-qa` skill was applied to a disposable local project. Its `docs/qa.md`
 | Authenticated roles, external services, production data | **Untested** | The project guide defines no authenticated role or external service, and authorized only the disposable fixture. |
 
 The local HTTP server and fixture were removed after the walkthrough. The full local automated suite previously passed 34 tests; those tests remain **synthetic** relative to live service behavior.
+
+## Local review-loop hardening pilot — 2026-12-10
+
+A disposable Git repository with no remote tested the controller against an unstaged subtraction defect in `calculator.py` and an untracked unit test. The QA guide allowed only local synthetic tests. OpenCode v2.5.1 used the installed `gemma4:latest` model through local Ollama for both roles. The first reviewer identified the arithmetic regression as Medium, the fixer restored addition, a fresh reviewer reported no findings, and `python -m unittest -q` passed. The controller returned `ready_for_merge_review` in two rounds. This verifies a local branch review/fix cycle with untracked test context; it does not establish live service, desktop, deployment, or hosted-provider acceptance.
+
+The hardening change includes bounded eligible untracked source excerpts in reviewer prompts and current finding-file excerpts in fixer prompts. It also documents project-relative check commands and explicit PowerShell 7 invocation on Windows. The local pilot artifacts remain in an ignored `dist/` directory; no fixture branch was pushed or merged. Local model quality can vary by task, so no-edit or blocked outcomes remain unresolved rather than being presented as passing reviews.

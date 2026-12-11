@@ -506,12 +506,55 @@ def run_checks(repo: Path, config: dict[str, Any], round_dir: Path) -> list[dict
     return results
 
 
+def file_excerpt(repo: Path, relative: str, limit: int = 12_000) -> str:
+    root = repo.resolve()
+    candidate = root / relative
+    path = candidate.resolve()
+    if not path.is_relative_to(root) or not path.is_file() or candidate.is_symlink():
+        return f"{relative}: unavailable or outside the project"
+    with path.open("rb") as source:
+        raw = source.read(limit + 1)
+    if b"\0" in raw:
+        return f"{relative}: binary file; inspect with an appropriate tool"
+    truncated = len(raw) > limit
+    lines = raw[:limit].decode("utf-8", errors="replace").splitlines()
+    numbered = "\n".join(f"{number}: {line}" for number, line in enumerate(lines, 1))
+    suffix = "\n[Excerpt truncated; inspect the file before concluding.]" if truncated else ""
+    return f"{relative} (current contents):\n{numbered}{suffix}"
+
+
+def include_untracked_excerpt(relative: str) -> bool:
+    path = Path(relative)
+    name = path.name.lower()
+    if any(part.lower() in {".aws", ".azure", ".ssh"} for part in path.parts):
+        return False
+    if name in {".env", "id_rsa", "id_ed25519"} or name.startswith((".env.", "secrets.", "credentials.", "token.")):
+        return False
+    if path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}:
+        return False
+    return name == ".review-loop.yaml" or path.suffix.lower() in {
+        ".c", ".cpp", ".cs", ".css", ".go", ".h", ".html", ".java", ".js", ".json",
+        ".jsx", ".kt", ".md", ".php", ".ps1", ".py", ".rb", ".rs", ".sh",
+        ".sql", ".swift", ".toml", ".ts", ".tsx", ".xml", ".yaml", ".yml",
+    }
+
+
 def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | None, runner: str) -> str:
     previous = json.dumps(prior, indent=2) if prior else "None"
     committed = git(repo, "diff", "--binary", f"{base}...HEAD")
     local = git(repo, "diff", "--binary", "HEAD")
-    untracked = git(repo, "ls-files", "--others", "--exclude-standard")
+    untracked = git(repo, "ls-files", "--others", "--exclude-standard", "-z")
     guide_content = guide.read_text(encoding="utf-8")
+    untracked_files = []
+    for relative in filter(None, untracked.split("\0")):
+        if runner == "opencode" and relative.startswith(".opencode/agents/mic-review-loop-"):
+            continue
+        if not include_untracked_excerpt(relative):
+            continue
+        untracked_files.append(file_excerpt(repo, relative))
+        if len(untracked_files) >= 20 or sum(map(len, untracked_files)) >= 60_000:
+            untracked_files.append("[Additional untracked files are listed above; inspect relevant ones with file tools.]")
+            break
     current_files = []
     seen_paths: set[str] = set()
     for finding in prior.get("findings", []) if prior else []:
@@ -519,14 +562,13 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
         if not isinstance(relative, str) or relative in seen_paths:
             continue
         seen_paths.add(relative)
-        path = (repo / relative).resolve()
-        if path.is_relative_to(repo.resolve()) and path.is_file():
-            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-            current_files.append(f"{relative} (current contents):\n" + "\n".join(f"{number}: {line}" for number, line in enumerate(lines, 1))[:12_000])
+        current_files.append(file_excerpt(repo, relative))
         if len(current_files) >= 10:
             break
     current_context = "\n\n".join(current_files) if current_files else "None"
-    diff_context = f"\nQA guide contents:\n{guide_content}\nCommitted branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}\nUntracked paths:\n{untracked}\nCurrent contents of previously flagged files:\n{current_context}\n"
+    untracked_context = "\n\n".join(untracked_files) if untracked_files else "None"
+    untracked_paths = "\n".join(filter(None, untracked.split("\0")))
+    diff_context = f"\nQA guide contents:\n{guide_content}\nCommitted branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}\nUntracked paths:\n{untracked_paths}\nUntracked file excerpts:\n{untracked_context}\nCurrent contents of previously flagged files:\n{current_context}\n"
     if len(diff_context) > 150_000:
         raise LoopError("Review context is too large; split the branch or reduce the QA guide before reviewing")
     return (
@@ -545,11 +587,19 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
 
 
 def fixer_prompt(repo: Path, guide: Path, findings: list[dict[str, Any]], checks: list[dict[str, Any]]) -> str:
+    affected = []
+    for relative in dict.fromkeys(f["path"] for f in findings if isinstance(f.get("path"), str)):
+        affected.append(file_excerpt(repo, relative))
+        if len(affected) >= 10:
+            break
+    affected_context = "\n\n".join(affected) if affected else "No finding paths supplied."
     return (
         f"Fix the supplied review findings in the current local branch at {repo}. Read any existing project AGENTS.md or CLAUDE.md and QA guide {guide} first. Missing agent instruction files are allowed. "
-        "Use the review-to-resolution method: verify each claim, make bounded fixes, preserve unrelated work, run focused checks, and state fixed/not reproduced/blocked/requires decision with evidence. "
+        "Use the review-to-resolution method: verify each claim, make bounded file edits, preserve unrelated work, and state fixed/not reproduced/blocked/requires decision with evidence. The controller runs configured checks. "
         "Do not commit, push, merge, deploy, or perform real provider/data actions. Do not change the QA guide merely to make checks pass. "
         f"Findings: {json.dumps(findings, indent=2)}. Check failures: {json.dumps([c for c in checks if c['status'] != 'passed'], indent=2)}. "
+        f"Current affected file excerpts:\n{affected_context}\n"
+        "Apply the warranted edits now. Do not stop after summarizing project instructions or ask for another prompt. If no edit is warranted or possible, give a concrete reason tied to the finding. "
         "Give a concise findings ledger and check results, distinguishing synthetic tests from live verification."
     )
 

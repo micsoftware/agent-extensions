@@ -234,6 +234,26 @@ class ReviewLoopTests(unittest.TestCase):
         self.assertIn("+bug", prompt)
         self.assertIn("action: \"*\"", review_loop.OPENCODE_AGENT_FILES["reviewer"])
 
+    def test_reviewer_receives_untracked_source_without_staging(self) -> None:
+        (self.repo / "docs").mkdir()
+        guide = self.repo / "docs" / "qa.md"
+        guide.write_text("# QA\nSynthetic only.\n", encoding="utf-8")
+        (self.repo / "new_feature.py").write_text("def add(left, right):\n    return left - right\n", encoding="utf-8")
+        (self.repo / ".env").write_text("API_KEY=do-not-inline\n", encoding="utf-8")
+        prompt = review_loop.review_prompt(self.repo, "main", guide, None, "opencode")
+        self.assertIn("new_feature.py (current contents):", prompt)
+        self.assertIn("2:     return left - right", prompt)
+        self.assertNotIn("API_KEY=do-not-inline", prompt)
+
+    def test_fixer_receives_current_finding_file_and_confines_paths(self) -> None:
+        guide = self.repo / "qa.md"
+        guide.write_text("Synthetic only.\n", encoding="utf-8")
+        finding = {"path": "app.txt", "summary": "Wrong value"}
+        prompt = review_loop.fixer_prompt(self.repo, guide, [finding], [])
+        self.assertIn("app.txt (current contents):\n1: bug", prompt)
+        self.assertIn("Apply the warranted edits now", prompt)
+        self.assertIn("outside the project", review_loop.file_excerpt(self.repo, "../outside.txt"))
+
     def test_copilot_roles_use_separate_models_and_restricted_tools(self) -> None:
         output = self.repo / "copilot.txt"
         calls = []
