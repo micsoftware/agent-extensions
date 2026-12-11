@@ -470,7 +470,8 @@ def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
     except (OSError, ValueError) as exc:
         raise LoopError("Resume source needs readable result.json and config.json") from exc
     expected_parent = hashlib.sha256(str(repo).encode()).hexdigest()[:12]
-    same_repo = previous.get("repo") == str(repo) if previous.get("repo") else source.parent.name == expected_parent
+    saved_repo = previous.get("repo")
+    same_repo = Path(saved_repo).resolve() == repo if isinstance(saved_repo, str) else source.parent.name == expected_parent
     if not same_repo or previous.get("branch") != branch or previous.get("base") != base:
         raise LoopError("Resume source belongs to a different repository, branch, or base")
     if previous_config != config:
