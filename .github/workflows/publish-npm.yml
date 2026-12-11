@@ -92,22 +92,31 @@ jobs:
           version="${RELEASE_TAG#v}"
           registry_url="https://registry.npmjs.org/%40micsoftware%2fagent-extensions/$version"
           ready=false
+          deadline=$((SECONDS + 900))
           for attempt in $(seq 1 90); do
-            status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$registry_url?verify=$GITHUB_RUN_ID-$attempt" || true)"
-            if [ "$status" = 200 ]; then
-              ready=true
+            if (( SECONDS >= deadline )); then
               break
             fi
-            echo "npm $version is not installable yet (HTTP $status, attempt $attempt/90)"
+            status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "$registry_url?verify=$GITHUB_RUN_ID-$attempt" || true)"
+            if [ "$status" = 200 ]; then
+              project="$(mktemp -d)"
+              printf '{"name":"npm-release-smoke","private":true}\n' > "$project/package.json"
+              if (
+                cd "$project" &&
+                export npm_config_cache="$(mktemp -d)" &&
+                npx --yes "@micsoftware/agent-extensions@$version" install --ref "$RELEASE_TAG" --agent codex --skill agent-qa --scope project --yes &&
+                test -f .codex/skills/agent-qa/SKILL.md
+              ); then
+                ready=true
+                break
+              fi
+              echo "npm $version metadata is visible, but a fresh install failed (attempt $attempt/90)"
+            else
+              echo "npm $version is not visible yet (HTTP $status, attempt $attempt/90)"
+            fi
             sleep 10
           done
           if [ "$ready" != true ]; then
-            echo "npm $version did not become available within 15 minutes" >&2
+            echo "A fresh npm $version install did not pass within 15 minutes" >&2
             exit 1
           fi
-          project="$(mktemp -d)"
-          export npm_config_cache="$(mktemp -d)"
-          printf '{"name":"npm-release-smoke","private":true}\n' > "$project/package.json"
-          cd "$project"
-          npx --yes "@micsoftware/agent-extensions@$version" install --ref "$RELEASE_TAG" --agent codex --skill agent-qa --scope project --yes
-          test -f .codex/skills/agent-qa/SKILL.md

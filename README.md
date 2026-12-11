@@ -72,7 +72,7 @@ uvx --from git+https://github.com/micsoftware/agent-extensions.git mic-agent-ext
 npx --yes --package=github:micsoftware/agent-extensions mic-agent-extensions install
 ```
 
-The v0.8.2 release uses [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.2/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.2). These pinned commands work after both registries publish the version. From your target project, run either installer:
+Version 0.8.2 is published on [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.2/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.2). From your target project, run either pinned installer:
 
 ```sh
 uvx --from mic-agent-extensions==0.8.2 mic-agent-extensions install --ref v0.8.2
@@ -193,7 +193,7 @@ The skill checks current source before accepting a reviewer's proposed cause, re
 
 ## Run a local review loop
 
-The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.2` after publication, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
+The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.2`, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
 
 ```sh
 review-loop run                # review and fix the current branch using defaults
