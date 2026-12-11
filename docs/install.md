@@ -20,7 +20,7 @@ npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope proje
 uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project
 ```
 
-Use either npm with Node.js 18+ or PyPI with Python 3.10+. Both need Git to fetch skill content. The npm package is an installer and does not require Python. The Python package also provides the `review-loop` command. Run the npm command from the target project, not this package's source checkout.
+Use either npm with Node.js 18+ or PyPI with Python 3.10+. Both need Git to fetch skill content. These commands copy **skill files only**. The npm package does not install the Python `review-loop` command. If you plan to run `review-loop`, install its Python package as well: `python -m pip install mic-agent-extensions==0.8.3`. Run the npm command from the target project, not this package's source checkout.
 
 - Add `--skill agent-qa` to install one skill; repeat `--skill` for several.
 - Add `--agent codex`, `--agent claude-code`, `--agent opencode`, or `--agent github-copilot` to skip the agent picker. Repeat `--agent` to target several agents.
@@ -34,11 +34,24 @@ GitHub Copilot CLI project skills go to `.github/skills/`; personal skills go to
 
 ## Update an existing installation
 
-First check how you installed the skills: a standalone skill copy, a Codex or Claude Code plugin, or the Python `review-loop` command. Updating one does not update the others. Run project-scoped commands from the target project and keep the same `--agent` and `--scope` choices you used to install. Review local edits to installed skill folders before replacing them; `--force` overwrites those files.
+### Using `review-loop` with a Codex project skill? Run both commands
+
+From the project directory in PowerShell, update the skill files **and** the Python command:
+
+```powershell
+npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project --agent codex --force --yes
+python -m pip install --upgrade mic-agent-extensions==0.8.3
+```
+
+The first command replaces the project's Codex skill files. It does **not** update `review-loop.exe`. The second command updates that executable in the Python environment used by `python`. Check with `python -m pip show mic-agent-extensions` and `review-loop run --help`; v0.8.3 help includes `--max-review-passes`. On a future release, change the version in both commands **and** the Git tag after `--ref`.
+
+If you use only skills such as `agent-qa`, run just the first command. If you use only the standalone Python `review-loop` command, run just the second. For other agents, installation scopes, plugins, and Python environments, use the paths below.
+
+Run project-scoped commands from the target project and keep the same `--agent` and `--scope` choices you used to install. Review local edits to installed skill folders before replacing them; `--force` overwrites those files.
 
 ### Standalone skills from this repository's installer
 
-To move a project install to v0.8.3, run **one** of these commands from that project. Replace `--scope project` with `--scope user` for a personal install. Supply `--agent` so the installer updates the intended agent without prompting; repeat it for each agent you use. Add `--skill NAME` if you installed only selected skills.
+To update standalone skill files, run **one** of these installer commands from that project. Neither command upgrades a persistent Python `review-loop` executable. Replace `--scope project` with `--scope user` for a personal install. Supply `--agent` so the installer updates the intended agent without prompting; repeat it for each agent you use. Add `--skill NAME` if you installed only selected skills.
 
 ```sh
 npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project --agent codex --force --yes
