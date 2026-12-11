@@ -75,15 +75,22 @@ function checkout(source, ref) {
     if (ref) throw new Error('--ref is only supported with a Git URL');
     return { root: resolve(source), temporary: null };
   }
+  if (ref?.startsWith('-')) throw new Error('--ref cannot start with a hyphen');
   const temporary = mkdtempSync(join(tmpdir(), 'mic-agent-extensions-'));
   const root = join(temporary, 'repo');
-  const command = ['clone', '--quiet', '--depth', '1'];
-  if (ref) command.push('--branch', ref);
-  command.push(source, root);
-  const result = spawnSync('git', command, { stdio: 'inherit' });
-  if (result.status !== 0) {
+  const commands = [['clone', '--quiet', '--depth', '1', ...(ref ? ['--no-checkout'] : []), source, root]];
+  if (ref) {
+    commands.push(['-C', root, 'fetch', '--quiet', '--depth', '1', 'origin', ref]);
+    commands.push(['-C', root, 'checkout', '--quiet', '--detach', 'FETCH_HEAD^{}']);
+  }
+  try {
+    for (const command of commands) {
+      const result = spawnSync('git', command, { stdio: 'inherit' });
+      if (result.status !== 0) throw new Error(`Git command failed${result.error ? `: ${result.error.message}` : ''}`);
+    }
+  } catch (error) {
     rmSync(temporary, { recursive: true, force: true });
-    throw new Error(`Git clone failed${result.error ? `: ${result.error.message}` : ''}`);
+    throw error;
   }
   return { root, temporary };
 }
