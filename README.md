@@ -46,14 +46,21 @@ Remove `--dry-run` to install. Omit `--agent` in an interactive terminal to choo
 
 Choose `--agent github-copilot` for Copilot. Personal skills go to `~/.copilot/skills/`; project skills go to `.github/skills/`. Copilot CLI can reload newly installed skills with `/skills reload` and show them with `/skills list`. Commit project skills if Copilot runs remotely against the repository; a personal installation stays on your machine. [GitHub Copilot skill locations and commands](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
 
-After these changes are pushed, the packages can run directly from GitHub without registry publication:
+The packages can also run directly from GitHub:
 
 ```sh
 uvx --from git+https://github.com/micsoftware/agent-extensions.git mic-agent-extensions install
 npx --yes --package=github:micsoftware/agent-extensions mic-agent-extensions install
 ```
 
-After registry publication, the shorter commands are `uvx mic-agent-extensions install` and `npx @micsoftware/agent-extensions install`. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Neither package has been published by adding these files to the repository.
+Version 0.8.0 is published on [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.0/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.0). From your target project, use either registry installer:
+
+```sh
+uvx --from mic-agent-extensions==0.8.0 mic-agent-extensions install
+npx --yes @micsoftware/agent-extensions@0.8.0 install
+```
+
+Omit the version pin to use the latest release. Both installers prompt for target coding agents in an interactive terminal. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Run the npm command from the target project, not this package's source checkout.
 
 For skills only, the existing [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) also offers an agent picker: `npx skills add micsoftware/agent-extensions`. For Codex and Claude Code plugin features, use the native plugin marketplace commands below.
 
@@ -136,7 +143,7 @@ For the other skills, ask Codex with `$review-to-resolution`, `$review-loop`, `$
 
 ## Run a local review loop
 
-The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install this repository's CLI once with `python -m pip install .` from a checkout, or `python -m pip install git+https://github.com/micsoftware/agent-extensions.git` after the version is published. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
+The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.0`, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
 
 ```sh
 review-loop run                # review and fix the current branch using defaults
