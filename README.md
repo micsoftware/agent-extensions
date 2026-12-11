@@ -2,6 +2,25 @@
 
 A public source repository for reusable agent skills, plugins, and MCP servers from MIC Software. The skills follow the [Agent Skills format](https://agentskills.io/) and work with skills-compatible coding agents. The skills are available individually or through three plugin packages.
 
+## Get started
+
+Install the **mic-quality** plugin for QA and code review. Run the commands for your coding agent in a terminal:
+
+| Coding agent | Install |
+| --- | --- |
+| Codex | `codex plugin marketplace add micsoftware/agent-extensions` then `codex plugin add mic-quality@micsoftware` |
+| Claude Code | `claude plugin marketplace add micsoftware/agent-extensions` then `claude plugin install mic-quality@micsoftware` |
+
+For OpenCode or GitHub Copilot, run the published installer from your project directory. It asks which agent to target and installs all seven skills by default:
+
+```sh
+npx --yes @micsoftware/agent-extensions@0.8.0 install --ref v0.8.0 --scope project
+```
+
+The Python equivalent is `uvx --from mic-agent-extensions==0.8.0 mic-agent-extensions install --ref v0.8.0 --scope project`. Both commands need Git to download the skills. Add `--skill agent-qa` to install just one skill. Omit `--ref v0.8.0` to install skills from the latest `main` branch. The package version pins the installer; `--ref` pins the skill content.
+
+Check the installation with `codex plugin list --marketplace micsoftware`, `claude plugin list`, or `gh skill list --scope project`, as appropriate. In Codex, ask **“Use the agent-qa skill to test this project; read docs/qa.md first.”** In Claude Code with the plugin, use `/mic-quality:agent-qa Test this project; read docs/qa.md first.` See [project setup](#set-up-a-project) and [more examples](#use-the-skills).
+
 ## Skills
 
 | Skill | Use it for |
@@ -31,7 +50,7 @@ python scripts/build_plugins.py
 python scripts/build_plugins.py --check
 ```
 
-## Guided skill installation
+## Installer details
 
 The installers ask which coding agents to target, then copy the selected skills to each agent's user or project directory. They support Codex, Claude Code, OpenCode, and GitHub Copilot. The Python and npm CLIs read the same [`install-manifest.json`](install-manifest.json) and fetch this Git repository as their skill source; Git is required for a remote install. They do not install agent executables or publish plugins. Remote installs use the repository's current default branch unless `--ref` selects a tag or branch.
 
@@ -46,7 +65,7 @@ Remove `--dry-run` to install. Omit `--agent` in an interactive terminal to choo
 
 Choose `--agent github-copilot` for Copilot. Personal skills go to `~/.copilot/skills/`; project skills go to `.github/skills/`. Copilot CLI can reload newly installed skills with `/skills reload` and show them with `/skills list`. Commit project skills if Copilot runs remotely against the repository; a personal installation stays on your machine. [GitHub Copilot skill locations and commands](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
 
-The packages can also run directly from GitHub:
+You can also run the installers directly from GitHub:
 
 ```sh
 uvx --from git+https://github.com/micsoftware/agent-extensions.git mic-agent-extensions install
@@ -56,11 +75,11 @@ npx --yes --package=github:micsoftware/agent-extensions mic-agent-extensions ins
 Version 0.8.0 is published on [PyPI](https://pypi.org/project/mic-agent-extensions/0.8.0/) and [npm](https://www.npmjs.com/package/@micsoftware/agent-extensions/v/0.8.0). From your target project, use either registry installer:
 
 ```sh
-uvx --from mic-agent-extensions==0.8.0 mic-agent-extensions install
-npx --yes @micsoftware/agent-extensions@0.8.0 install
+uvx --from mic-agent-extensions==0.8.0 mic-agent-extensions install --ref v0.8.0
+npx --yes @micsoftware/agent-extensions@0.8.0 install --ref v0.8.0
 ```
 
-Omit the version pin to use the latest release. Both installers prompt for target coding agents in an interactive terminal. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Run the npm command from the target project, not this package's source checkout.
+Omit the package version pin to use the latest installer release, and omit `--ref` to install skill content from the current default branch. Both installers prompt for target coding agents in an interactive terminal. Installing the Python package also provides `review-loop`. The npm installer runs on Node.js and does not require Python; `review-loop` remains a separate Python command. Run the npm command from the target project, not this package's source checkout.
 
 For skills only, the existing [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) also offers an agent picker: `npx skills add micsoftware/agent-extensions`. For Codex and Claude Code plugin features, use the native plugin marketplace commands below.
 
@@ -82,7 +101,7 @@ claude plugin install mic-delivery@micsoftware
 claude plugin install mic-starters@micsoftware
 ```
 
-Then invoke the skill by name in Codex (for example, `$agent-qa`) or by plugin and skill in Claude Code (for example, `/mic-quality:agent-qa`). Each plugin folder includes a short usage guide. The standalone `gh skill install` instructions below remain available if you want one skill without its plugin.
+Then ask Codex to use the skill by name (for example, “Use the agent-qa skill”) or invoke it by plugin and skill in Claude Code (for example, `/mic-quality:agent-qa`). Each plugin folder includes a short usage guide. The standalone `gh skill install` instructions below remain available if you want one skill without its plugin.
 
 OpenCode can load the same `SKILL.md` folders from `~/.agents/skills/` or a project's `.agents/skills/`. Copy the desired `skills/<name>` folder there, then mention it as `@<name>` in OpenCode (for example, `@review-loop`). The local review-loop controller also accepts `runner: opencode`; this does not require publishing a separate OpenCode plugin. [OpenCode skill discovery](https://opencode.ai/docs/skills/)
 
@@ -90,23 +109,23 @@ For organization rollout, a ChatGPT workspace admin can import the GitHub reposi
 
 See [the organization rollout guide](docs/organization-rollout.md) for the exact admin steps, a Claude Code managed-settings example, and verification commands.
 
-## Install the skill
+## Install a standalone skill
 
 With a recent GitHub CLI, install the skill for your agent. Use `--scope project` instead of `--scope user` to install only in the current project.
 
 ```sh
-gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user
-gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user
+gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user --pin v0.8.0
+gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user --pin v0.8.0
 ```
 
 Replace `agent-qa` with another skill name above. To install every public skill instead:
 
 ```sh
-gh skill install micsoftware/agent-extensions --all --agent codex --scope user
-gh skill install micsoftware/agent-extensions --all --agent claude-code --scope user
+gh skill install micsoftware/agent-extensions --all --agent codex --scope user --pin v0.8.0
+gh skill install micsoftware/agent-extensions --all --agent claude-code --scope user --pin v0.8.0
 ```
 
-Run only the command for the agent you use. `gh skill install --help` lists other supported agents. The GitHub CLI skill commands are currently in preview.
+Run only the command for the agent you use. `gh skill install --help` lists other supported agents. Remove `--pin` to install the latest repository tag. The GitHub CLI skill commands are currently in preview.
 
 For a manual install, clone this repository and copy the entire chosen `skills/<name>` folder into your agent's personal skills directory. On Windows, this example installs `agent-qa` from the repository in PowerShell:
 
@@ -128,18 +147,23 @@ Codex uses `~/.agents/skills/` or `~/.codex/skills/` depending on the installati
 
 The project guide records commands, URLs, desktop app builds, roles, fixtures, and data preservation rules. The skill reads it before testing and reports each check as passed, failed, blocked, or untested, with evidence and a synthetic or live verification label.
 
-## Run QA
+## Use the skills
 
-- **Codex:** Ask, `Use $agent-qa to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
-- **Claude Code:** Ask, `/agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
-- **OpenCode:** Ask, `@agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
-- **GitHub Copilot CLI:** Ask, `Use the /agent-qa skill to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.`
+After installing `mic-quality`, try a QA request in the project you want to test:
+
+| Agent and installation | Example request |
+| --- | --- |
+| Codex plugin or standalone skill | `Use the agent-qa skill to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.` |
+| Claude Code plugin | `/mic-quality:agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.` |
+| Claude Code standalone skill | `/agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.` |
+| OpenCode standalone skill | `@agent-qa Test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.` |
+| GitHub Copilot CLI standalone skill | `Use the agent-qa skill to test the sign-in flow. Read docs/qa.md first and report synthetic and live checks separately.` |
 
 Skills-compatible agents may also select the skill automatically for relevant QA requests. The skill does not supply project URLs, credentials, or permission to change live data; those come from the project's guide and the user's instructions. If your agent lacks automatic skill discovery, point it at `skills/agent-qa/SKILL.md` and the project's `docs/qa.md` explicitly.
 
 For desktop QA, describe the app, build, OS, launch method, safe fixtures, and permitted interactions in `docs/qa.md`. Ask, for example, `Use agent-qa to test keyboard navigation and resize behavior in the desktop app.` The agent uses an available, authorized computer-use tool; the skill does not install or grant one. Browser-only checks do not count as native desktop verification.
 
-For the other skills, ask Codex with `$review-to-resolution`, `$review-loop`, `$release-orchestrator`, `$release-evidence`, `$docs-handoff-sync`, or `$app-scaffold`. In Claude Code use the corresponding `/skill-name` command for standalone skills, or `/plugin-name:skill-name` when installed through a plugin. Each skill reads the target project's own instructions and evidence before acting.
+For another workflow, name its skill in your request: `review-to-resolution` for supplied findings, `review-loop` for iterative review, `release-orchestrator` for a release, `release-evidence` for verification, `docs-handoff-sync` for documentation, or `app-scaffold` for a new project. In Claude Code use `/skill-name` for a standalone skill or `/plugin-name:skill-name` for a plugin skill. Each skill reads the target project's instructions and evidence before acting.
 
 ## Run a local review loop
 
@@ -151,7 +175,7 @@ review-loop init               # optional guided .review-loop.yaml setup
 review-loop run --dry-run      # inspect resolved settings without agent calls
 ```
 
-Ask Codex, `Use $review-loop to review and fix this branch`, or Claude Code, `/mic-quality:review-loop Review and fix this branch`. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. The loop creates `docs/qa.md` when missing and marks unknown project facts. With no configured checks, it reports the review as clear but checks as **untested**, and does not recommend a merge. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
+Ask Codex, `Use the review-loop skill to review and fix this branch`, or Claude Code, `/mic-quality:review-loop Review and fix this branch`. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. The loop creates `docs/qa.md` when missing and marks unknown project facts. With no configured checks, it reports the review as clear but checks as **untested**, and does not recommend a merge. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
 
 For a GitHub PR, run the loop from a local repository checkout. The PR number or URL identifies the exact head and base commits. The controller clones an isolated checkout, runs there, records required GitHub checks, and prints the report and result paths:
 
@@ -178,11 +202,11 @@ Run `review-loop run` from a normal terminal when either role uses Claude Code. 
 
 ## Cut a release
 
-Copy the [release guide template](skills/release-orchestrator/assets/release.md) into the target project's `docs/release.md` and record its real version files, tag pattern, commands, CI, artifacts, and publish gates. Then ask Codex, `Use $release-orchestrator to prepare and publish the next preview release of this project using docs/release.md.` In Claude Code with the plugin, use `/mic-delivery:release-orchestrator`. The skill builds and checks the intended release, creates its project-formatted tag and release when requested, and verifies the remote result. `release-evidence` remains available for verification-only work.
+Copy the [release guide template](skills/release-orchestrator/assets/release.md) into the target project's `docs/release.md` and record its real version files, tag pattern, commands, CI, artifacts, and publish gates. Then ask Codex, `Use the release-orchestrator skill to prepare and publish the next preview release of this project using docs/release.md.` In Claude Code with the plugin, use `/mic-delivery:release-orchestrator`. The skill builds and checks the intended release, creates its project-formatted tag and release when requested, and verifies the remote result. `release-evidence` remains available for verification-only work.
 
 ## Start an application
 
-Install `app-scaffold` using the commands above, replacing `agent-qa` with `app-scaffold`. Then ask, for example, `Use $app-scaffold to create a SaaS starter with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Prepare an Azure deployment plan, but do not provision resources.` For a Windows app, ask for an Avalonia starter; for an agent app, describe its workflow and tool permissions. The skill selects a coherent first journey, generates the chosen components, and records what remains unimplemented.
+Install `mic-starters` as a plugin or install `app-scaffold` as a standalone skill. Then ask, for example, `Use the app-scaffold skill to create a SaaS starter with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Prepare an Azure deployment plan, but do not provision resources.` For a Windows app, ask for an Avalonia starter; for an agent app, describe its workflow and tool permissions. The skill selects a coherent first journey, generates the chosen components, and records what remains unimplemented.
 
 The bundled local starter generator supports common web combinations without cloud access:
 
