@@ -37,4 +37,4 @@ PyPI trusted publishing is configured for `mic-agent-extensions`: owner `micsoft
 - PyPI: Python CLI and `review-loop` entry points.
 - npm: interactive skill installer CLI.
 - Organization marketplace import and deployment are separate rollout steps, not release side effects.
-- The live pilot verified Copilot review/fix and OpenCode/Ollama review with a Copilot fixer. Claude Code authentication and the Codex child command runtime remain blocked; do not claim those paths are live verified.
+- The live pilots verified Copilot review/fix and an OpenCode/Ollama reviewer/fixer cycle on a disposable local fixture. Claude Code authentication and the Codex child command runtime remain blocked; do not claim those paths are live verified. The local model result does not establish reliability across arbitrary projects.
