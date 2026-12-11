@@ -38,8 +38,17 @@ class ReviewLoopTests(unittest.TestCase):
         raw = 'The working tree has the fix.\n\n{"review_status":"complete","summary":"Verified corrected code","findings":[]}'
         self.assertEqual(review_loop.parse_review(raw)["review_status"], "complete")
 
+    def test_reviewer_json_with_preamble_and_code_fence_is_accepted(self) -> None:
+        raw = 'Review complete.\n\n```json\n{"review_status":"complete","summary":"Inspected this pass","findings":[]}\n```'
+        self.assertEqual(review_loop.parse_review(raw)["summary"], "Inspected this pass")
+
     def test_reviewer_text_after_json_is_rejected(self) -> None:
         raw = '{"review_status":"complete","summary":"Verified corrected code","findings":[]}\nExtra claim'
+        with self.assertRaisesRegex(review_loop.LoopError, "text after"):
+            review_loop.parse_review(raw)
+
+    def test_reviewer_text_after_code_fence_is_rejected(self) -> None:
+        raw = '```json\n{"review_status":"complete","summary":"Inspected this pass","findings":[]}\n```\nExtra claim'
         with self.assertRaisesRegex(review_loop.LoopError, "text after"):
             review_loop.parse_review(raw)
 
@@ -201,6 +210,63 @@ class ReviewLoopTests(unittest.TestCase):
             result = json.loads((output_dir / "result.json").read_text(encoding="utf-8"))
             self.assertIn("needs 9 passes", result["reason"])
             self.assertIn("--max-review-passes", result["reason"])
+
+    def test_resume_reuses_only_complete_passes_from_unchanged_worktree(self) -> None:
+        guide = self.repo / "docs" / "qa.md"
+        guide.parent.mkdir()
+        guide.write_text("# QA\nSynthetic checks only.\n", encoding="utf-8")
+        config = json.loads(json.dumps(review_loop.DEFAULTS))
+        config["policy"]["max_review_passes"] = 3
+        review = '{"review_status":"complete","summary":"Inspected pass","findings":[]}'
+        with tempfile.TemporaryDirectory() as temporary:
+            previous = Path(temporary) / "previous"
+            prior_round = previous / "round-01"
+            prior_round.mkdir(parents=True)
+            (previous / "config.json").write_text(json.dumps(config), encoding="utf-8")
+            (previous / "result.json").write_text(json.dumps({
+                "repo": str(self.repo), "branch": "feature", "base": "main", "status": "blocked", "reason": "Reviewer included text after the JSON result", "rounds": [],
+                "final_head": review_loop.git(self.repo, "rev-parse", "HEAD"),
+                "final_worktree_fingerprint": review_loop.worktree_fingerprint(self.repo, "main"),
+            }), encoding="utf-8")
+            (prior_round / "review-001.json").write_text(review, encoding="utf-8")
+            (prior_round / "review-002.json").write_text("Checked source.\n```json\n" + review + "\n```", encoding="utf-8")
+            calls = []
+
+            def fake_agent(role, settings, prompt, repo, output, schema=None):
+                calls.append(output.name)
+                output.write_text(review, encoding="utf-8")
+                return review
+
+            args = review_loop.argparse.Namespace(repo=str(self.repo), base=None, reviewer_runner=None,
+                reviewer_provider=None, reviewer_model=None, fixer_runner=None, fixer_provider=None,
+                fixer_model=None, max_rounds=None, max_review_passes=None, dry_run=False, output_dir=None,
+                resume_from=str(previous))
+            args.dry_run = True
+            preview = io.StringIO()
+            with patch.object(review_loop, "read_config", return_value=config), patch.object(review_loop, "review_prompts", return_value=["first", "second", "third"]), patch.object(review_loop, "run_agent") as agent, redirect_stdout(preview):
+                self.assertEqual(review_loop.run_loop(args), 0)
+                agent.assert_not_called()
+            self.assertEqual(json.loads(preview.getvalue())["remaining_reviewer_passes"], 1)
+            args.dry_run = False
+            captured = io.StringIO()
+            with patch.object(review_loop, "read_config", return_value=config), patch.object(review_loop, "review_prompts", return_value=["first", "second", "third"]), patch.object(review_loop, "run_agent", side_effect=fake_agent), patch.object(review_loop.shutil, "which", return_value="fake"), patch.object(review_loop.tempfile, "gettempdir", return_value=temporary), redirect_stdout(captured):
+                self.assertEqual(review_loop.run_loop(args), 2)
+            self.assertEqual(calls, ["review-003.json"])
+            self.assertIn("Reusing 2 complete reviewer passes", captured.getvalue())
+            result_files = list((Path(temporary) / "review-loop").rglob("result.json"))
+            self.assertEqual(len(result_files), 1)
+            result = json.loads(result_files[0].read_text(encoding="utf-8"))
+            self.assertEqual(result["reused_review_passes"], 2)
+            self.assertEqual(result["status"], "needs_verification")
+
+            (prior_round / "prompt-sha256.json").write_text(json.dumps(["wrong"] * 3), encoding="utf-8")
+            with self.assertRaisesRegex(review_loop.LoopError, "prompts changed"):
+                review_loop.resumable_review_outputs(previous, self.repo, "feature", "main", config, ["first", "second", "third"])
+            (prior_round / "prompt-sha256.json").unlink()
+
+            (self.repo / "app.txt").write_text("changed after saved review\n", encoding="utf-8")
+            with self.assertRaisesRegex(review_loop.LoopError, "worktree changed"):
+                review_loop.resumable_review_outputs(previous, self.repo, "feature", "main", config, ["first", "second", "third"])
 
     def test_finding_is_fixed_and_re_reviewed_before_ready(self) -> None:
         config = json.loads(json.dumps(review_loop.DEFAULTS))
