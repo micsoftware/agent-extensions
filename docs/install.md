@@ -16,8 +16,8 @@ Replace `mic-quality` with `mic-delivery` or `mic-starters` for the other packag
 From the target project, run one of these published installers. It asks which coding agents to target and installs all seven skills by default:
 
 ```sh
-npx --yes @micsoftware/agent-extensions@0.8.2 install --ref v0.8.2 --scope project
-uvx --from mic-agent-extensions==0.8.2 mic-agent-extensions install --ref v0.8.2 --scope project
+npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project
+uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project
 ```
 
 Use either npm with Node.js 18+ or PyPI with Python 3.10+. Both need Git to fetch skill content. The npm package is an installer and does not require Python. The Python package also provides the `review-loop` command. Run the npm command from the target project, not this package's source checkout.
@@ -25,7 +25,7 @@ Use either npm with Node.js 18+ or PyPI with Python 3.10+. Both need Git to fetc
 - Add `--skill agent-qa` to install one skill; repeat `--skill` for several.
 - Add `--agent codex`, `--agent claude-code`, `--agent opencode`, or `--agent github-copilot` to skip the agent picker. Repeat `--agent` to target several agents.
 - `--scope project` installs into this project; `--scope user` is the default for personal installation. For automation, pass `--agent` and `--yes`.
-- The package version pins the installer. `--ref v0.8.2` pins the skill content to that Git tag. Omit `--ref` to fetch the repository's latest default branch.
+- The package version pins the installer. `--ref v0.8.3` pins the skill content to that Git tag. Omit `--ref` to fetch the repository's latest default branch.
 - An existing skill folder stops the install before files change. Use `--force` when you intend to replace it.
 
 The installers use [the shared manifest](../install-manifest.json) and copy skills into the selected agent's directory. They do not install the coding agent, grant access to a model, or publish plugins. Personal installs stay on that machine; remote agents need their own installation or committed project skill copies.
@@ -37,8 +37,8 @@ GitHub Copilot CLI project skills go to `.github/skills/`; personal skills go to
 With a recent GitHub CLI, install one skill for an agent:
 
 ```sh
-gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user --pin v0.8.2
-gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user --pin v0.8.2
+gh skill install micsoftware/agent-extensions agent-qa --agent codex --scope user --pin v0.8.3
+gh skill install micsoftware/agent-extensions agent-qa --agent claude-code --scope user --pin v0.8.3
 ```
 
 Replace the skill or agent name as needed. Use `--scope project` for one project, `--all` for every skill, or omit `--pin` for the latest repository tag. `gh skill install --help` lists supported agents; these GitHub CLI skill commands are in preview. The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) also has an agent picker: `npx skills add micsoftware/agent-extensions`.

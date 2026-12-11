@@ -4,7 +4,7 @@
 
 ## Run it from an agent chat
 
-Open your feature branch in the target project. Install the skill and Python controller if needed (`python -m pip install mic-agent-extensions==0.8.2`). Then paste this into Codex:
+Open your feature branch in the target project. Install the skill and Python controller if needed (`python -m pip install mic-agent-extensions==0.8.3`). Then paste this into Codex:
 
 ```text
 Use $review-loop to review and fix my current branch against main. Read the project agent instructions and docs/qa.md first. Use the reviewer, fixer, severity policy, and safe checks in .review-loop.yaml if it exists. Show the resolved settings with a dry run, then run the loop. Report each round's findings by severity, the changes made, check results with synthetic or live labels, the report path, and any remaining merge gate. Do not push or merge.

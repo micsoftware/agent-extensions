@@ -7,10 +7,10 @@ Reusable coding-agent skills and plugins from MIC Software. The seven skills fol
 Run the installer from the project where you want the skills. It asks which coding agent to target and installs all seven skills by default:
 
 ```sh
-npx --yes @micsoftware/agent-extensions@0.8.2 install --ref v0.8.2 --scope project
+npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope project
 ```
 
-Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.2 mic-agent-extensions install --ref v0.8.2 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
+Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
 
 Then open the project in your agent and ask it to use a skill. For example:
 

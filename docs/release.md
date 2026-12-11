@@ -3,7 +3,7 @@
 ## Scope and versions
 
 - Release from `main` after its implementation PR and CI pass.
-- Repository tags and GitHub releases use `vMAJOR.MINOR.PATCH`. Version `v0.8.2` is published; select the next version from the changes being released.
+- Repository tags and GitHub releases use `vMAJOR.MINOR.PATCH`. Version `v0.8.2` is published; this release targets `v0.8.3`.
 - Keep `package.json` and `pyproject.toml` at the same version as the repository tag. The plugin manifests have their own version history and are changed only when that plugin changes.
 - Do not reuse or move a published tag. A correction after publication needs a new version.
 
