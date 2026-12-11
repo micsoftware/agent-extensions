@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
         "blocking_severities": ["high", "medium"],
         "allow_with_recorded_reason": ["low", "very-low"],
         "max_rounds": 4,
+        "max_review_passes": 8,
         "stop_if_no_progress": True,
     },
     "checks": {"qa_guide": "docs/qa.md", "commands": [], "timeout_seconds": 900},
@@ -79,7 +80,7 @@ def gh(repo: Path, *args: str, accepted_codes: tuple[int, ...] = (0,), no_checks
     if not executable:
         raise LoopError("GitHub CLI (gh) is required for PR mode")
     result = subprocess.run([executable, *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if no_checks_ok and result.returncode == 1 and result.stderr.strip().startswith("no checks reported on the "):
+    if no_checks_ok and result.returncode == 1 and result.stderr.strip().startswith(("no checks reported on the ", "no required checks reported on the ")):
         return "[]"
     if result.returncode not in accepted_codes:
         raise LoopError(f"gh {' '.join(args[:2])} failed: {result.stderr.strip() or result.stdout.strip()}")
@@ -218,6 +219,8 @@ def read_config(repo: Path) -> dict[str, Any]:
     policy = config["policy"]
     if not isinstance(policy["max_rounds"], int) or not 1 <= policy["max_rounds"] <= 20:
         raise LoopError("policy.max_rounds must be between 1 and 20")
+    if not isinstance(policy["max_review_passes"], int) or not 1 <= policy["max_review_passes"] <= 100:
+        raise LoopError("policy.max_review_passes must be between 1 and 100")
     if not isinstance(policy["stop_if_no_progress"], bool):
         raise LoopError("policy.stop_if_no_progress must be true or false")
     for name in ("blocking_severities", "allow_with_recorded_reason"):
@@ -397,7 +400,7 @@ def run_agent(role: str, settings: dict[str, Any], prompt: str, repo: Path, outp
         if role == "fixer":
             prompt = "Make only bounded file edits. The controller runs configured checks; do not use shell or external tools. " + prompt
     else:
-        prompt_file = output.parent / f"{role}.prompt.txt"
+        prompt_file = output.parent / f"{output.stem}.prompt.txt"
         prompt_file.write_text(prompt, encoding="utf-8")
         command = [executable, "run", "--standalone", "--archived", "--format", "json", "--agent", f"mic-review-loop-{role}", "--file", str(prompt_file)]
         if settings["model"]:
@@ -415,8 +418,8 @@ def run_agent(role: str, settings: dict[str, Any], prompt: str, repo: Path, outp
         result = subprocess.run(command, input=prompt if runner != "opencode" else "", cwd=repo, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
     except subprocess.TimeoutExpired as exc:
         raise LoopError(f"{runner} {role} timed out after 3600 seconds") from exc
-    (output.parent / f"{role}.stdout.txt").write_text(result.stdout, encoding="utf-8")
-    (output.parent / f"{role}.stderr.txt").write_text(result.stderr, encoding="utf-8")
+    (output.parent / f"{output.stem}.stdout.txt").write_text(result.stdout, encoding="utf-8")
+    (output.parent / f"{output.stem}.stderr.txt").write_text(result.stderr, encoding="utf-8")
     if result.returncode:
         raise LoopError(f"{runner} {role} exited {result.returncode}; see {output.parent}")
     if runner in {"claude-code", "github-copilot"}:
@@ -539,10 +542,12 @@ def include_untracked_excerpt(relative: str) -> bool:
     }
 
 
-def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | None, runner: str) -> str:
+def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | None, runner: str,
+                  committed_override: str | None = None, local_override: str | None = None,
+                  scope_note: str = "") -> str:
     previous = json.dumps(prior, indent=2) if prior else "None"
-    committed = git(repo, "diff", "--binary", f"{base}...HEAD")
-    local = git(repo, "diff", "--binary", "HEAD")
+    committed = committed_override if committed_override is not None else git(repo, "diff", "--binary", f"{base}...HEAD")
+    local = local_override if local_override is not None else git(repo, "diff", "--binary", "HEAD")
     untracked = git(repo, "ls-files", "--others", "--exclude-standard", "-z")
     guide_content = guide.read_text(encoding="utf-8")
     untracked_files = []
@@ -568,7 +573,9 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
     current_context = "\n\n".join(current_files) if current_files else "None"
     untracked_context = "\n\n".join(untracked_files) if untracked_files else "None"
     untracked_paths = "\n".join(filter(None, untracked.split("\0")))
-    diff_context = f"\nQA guide contents:\n{guide_content}\nCommitted branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}\nUntracked paths:\n{untracked_paths}\nUntracked file excerpts:\n{untracked_context}\nCurrent contents of previously flagged files:\n{current_context}\n"
+    supplied_diff = (f"Review diff portion:\n{committed}" if scope_note else
+                     f"Committed branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}")
+    diff_context = f"\nQA guide contents:\n{guide_content}\n{supplied_diff}\nUntracked paths:\n{untracked_paths}\nUntracked file excerpts:\n{untracked_context}\nCurrent contents of previously flagged files:\n{current_context}\n"
     if len(diff_context) > 150_000:
         raise LoopError("Review context is too large; split the branch or reduce the QA guide before reviewing")
     return (
@@ -581,9 +588,68 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
         "Each finding needs a stable ID, project-relative path, line number or null, concrete summary, evidence, and accepted_reason. "
         "Leave accepted_reason empty for an issue that should be fixed. For Low or Very Low, give a specific reason only if accepting the risk is reasonable. "
         "Never accept High or Medium. Return only JSON: {\"review_status\":\"complete|blocked\",\"summary\":\"...\",\"findings\":[{\"id\":\"...\",\"severity\":\"high|medium|low|very-low\",\"path\":\"...\",\"line\":null,\"summary\":\"...\",\"evidence\":\"...\",\"accepted_reason\":\"\"}]}"
+        + scope_note
         + (" The .opencode/agents/mic-review-loop-*.md files are controller-created role profiles for this run; include them in the review only if their contents introduce a real defect." if runner == "opencode" else "")
         + diff_context
     )
+
+
+def diff_sections(diff: str, source: str, limit: int) -> list[str]:
+    """Keep every diff byte in a bounded pass, splitting oversized files at line boundaries."""
+    if not diff:
+        return []
+    sections = re.split(r"(?=^diff --git )", diff, flags=re.MULTILINE)
+    pieces: list[str] = []
+    for section in filter(None, sections):
+        header = section.split("\n", 1)[0]
+        remainder = section
+        first = True
+        while remainder:
+            prefix = f"\n{source} diff ({header}){' continuation' if not first else ''}:\n"
+            capacity = limit - len(prefix)
+            if capacity < 1:
+                raise LoopError("Diff section label exceeds the review-pass budget")
+            if len(remainder) <= capacity:
+                cut = len(remainder)
+            else:
+                cut = remainder.rfind("\n", 0, capacity) + 1
+                if cut < capacity // 2:
+                    cut = capacity
+            pieces.append(prefix + remainder[:cut])
+            remainder = remainder[cut:]
+            first = False
+    return pieces
+
+
+def review_prompts(repo: Path, base: str, guide: Path, prior: dict[str, Any] | None, runner: str) -> list[str]:
+    committed = git(repo, "diff", "--binary", f"{base}...HEAD")
+    local = git(repo, "diff", "--binary", "HEAD")
+    shared = review_prompt(repo, base, guide, prior, runner, "", "")
+    if len(shared) + len(committed) + len(local) <= 150_000:
+        return [review_prompt(repo, base, guide, prior, runner, committed, local)]
+    budget = 145_000 - len(shared) - 350
+    if budget < 10_000:
+        raise LoopError("QA guide, untracked excerpts, or prior findings leave too little room for a bounded review pass")
+    pieces = diff_sections(committed, "Committed branch", budget) + diff_sections(local, "Local staged/unstaged", budget)
+    batches: list[str] = []
+    batch = ""
+    for piece in pieces:
+        if batch and len(batch) + len(piece) > budget:
+            batches.append(batch)
+            batch = ""
+        batch += piece
+    if batch:
+        batches.append(batch)
+    prompts = []
+    for index, chunk in enumerate(batches, 1):
+        scope = (f" This is review pass {index} of {len(batches)}. Review the supplied diff portion and relevant project files. "
+                 "Return complete only if you inspected this portion; do not treat other portions as clean. "
+                 "The controller combines findings only after every pass completes.")
+        prompt = review_prompt(repo, base, guide, prior, runner, chunk, "", scope)
+        if len(prompt) > 150_000:
+            raise LoopError("A review pass exceeded the prompt budget")
+        prompts.append(prompt)
+    return prompts
 
 
 def fixer_prompt(repo: Path, guide: Path, findings: list[dict[str, Any]], checks: list[dict[str, Any]]) -> str:
@@ -619,7 +685,10 @@ def write_report(final: dict[str, Any], path: Path) -> None:
     if final.get("qa_guide_created"):
         lines.append("- QA guide: generated with unknown project facts to fill in")
     for round_result in final["rounds"]:
-        lines += ["", f"## Round {round_result['round']}", "", f"Reviewed HEAD `{round_result['head']}`; worktree `{round_result['fingerprint']}`.", "", "| ID | Severity | Location | Finding and evidence | Acceptance |", "| --- | --- | --- | --- | --- |"]
+        lines += ["", f"## Round {round_result['round']}", "", f"Reviewed HEAD `{round_result['head']}`; worktree `{round_result['fingerprint']}`."]
+        if round_result.get("review_passes", 1) > 1:
+            lines.append(f"Reviewer passes: {round_result['review_passes']}; all completed before findings were combined.")
+        lines += ["", "| ID | Severity | Location | Finding and evidence | Acceptance |", "| --- | --- | --- | --- | --- |"]
         for finding in round_result["findings"]:
             location = finding["path"] + (f":{finding['line']}" if finding["line"] else "")
             lines.append(f"| {clean(finding['id'])} | {clean(finding['severity'])} | {clean(location)} | {clean(finding['summary'])}: {clean(finding['evidence'])} | {clean(finding['accepted_reason'])} |")
@@ -658,6 +727,11 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
         if not 1 <= args.max_rounds <= 20:
             raise LoopError("--max-rounds must be between 1 and 20")
         config["policy"]["max_rounds"] = args.max_rounds
+    max_review_passes = getattr(args, "max_review_passes", None)
+    if max_review_passes is not None:
+        if not 1 <= max_review_passes <= 100:
+            raise LoopError("--max-review-passes must be between 1 and 100")
+        config["policy"]["max_review_passes"] = max_review_passes
     branch = git(repo, "branch", "--show-current")
     if not branch:
         raise LoopError("A named local branch is required")
@@ -666,7 +740,16 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
         raise LoopError("Resolve merge conflicts before running the review loop")
     guide_path = (repo / config["checks"]["qa_guide"]).resolve()
     if args.dry_run:
-        print(json.dumps({"repo": str(repo), "branch": branch, "base": base, "config": config, "qa_guide_exists": guide_path.exists()}, indent=2))
+        plan: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "config": config,
+                                "qa_guide_exists": guide_path.exists()}
+        if guide_path.is_file():
+            prompts = review_prompts(repo, base, guide_path, None, config["reviewer"]["runner"])
+            plan["review_passes_per_round"] = len(prompts)
+            plan["review_prompt_chars_per_round"] = sum(map(len, prompts))
+        else:
+            plan["review_passes_per_round"] = None
+            plan["review_plan_note"] = "Create and fill the QA guide before planning reviewer passes"
+        print(json.dumps(plan, indent=2))
         return 0
     if os.environ.get("CLAUDECODE") and any(config[role]["runner"] == "claude-code" for role in ("reviewer", "fixer")):
         raise LoopError("Claude Code does not allow a nested Claude CLI session. Run `review-loop run` from a separate terminal for Claude Code roles, or select Codex roles here")
@@ -697,17 +780,30 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             round_dir = run_dir / f"round-{number:02d}"
             round_dir.mkdir()
             before_review = worktree_fingerprint(repo, base)
-            print(f"Round {number}: reviewer")
-            raw = run_agent("reviewer", config["reviewer"], review_prompt(repo, base, guide, prior, config["reviewer"]["runner"]), repo, round_dir / "review.json", run_dir / "review-schema.json")
-            if worktree_fingerprint(repo, base) != before_review:
-                raise LoopError("Reviewer changed the worktree; inspect it before continuing")
-            review = parse_review(raw)
+            prompts = review_prompts(repo, base, guide, prior, config["reviewer"]["runner"])
+            if len(prompts) > config["policy"]["max_review_passes"]:
+                raise LoopError(f"Review needs {len(prompts)} passes per round, above the configured limit of {config['policy']['max_review_passes']}. Inspect `review-loop run --dry-run`, then raise policy.max_review_passes or pass --max-review-passes if you accept the model cost")
+            if len(prompts) > 1:
+                print(f"Round {number}: reviewer requires {len(prompts)} bounded passes")
+            findings: list[dict[str, Any]] = []
+            summaries: list[str] = []
+            for index, prompt in enumerate(prompts, 1):
+                print(f"Round {number}: reviewer" + (f" pass {index}/{len(prompts)}" if len(prompts) > 1 else ""))
+                output = round_dir / (f"review-{index:03d}.json" if len(prompts) > 1 else "review.json")
+                raw = run_agent("reviewer", config["reviewer"], prompt, repo, output, run_dir / "review-schema.json")
+                if worktree_fingerprint(repo, base) != before_review:
+                    raise LoopError("Reviewer changed the worktree; inspect it before continuing")
+                part = parse_review(raw)
+                if part["review_status"] == "blocked":
+                    raise LoopError(f"Reviewer pass {index}/{len(prompts)} could not complete: {part['summary']}")
+                summaries.append(part["summary"][:500])
+                for finding in part["findings"]:
+                    findings.append({**finding, "id": f"P{index}-{finding['id']}"} if len(prompts) > 1 else finding)
+            review = {"review_status": "complete", "summary": " | ".join(summaries), "findings": findings}
             (round_dir / "review.json").write_text(json.dumps(review, indent=2), encoding="utf-8")
-            if review["review_status"] == "blocked":
-                raise LoopError(f"Reviewer could not complete the review: {review['summary']}")
             pending = outstanding(review, config["policy"])
             checks = run_checks(repo, config, round_dir) if not pending else []
-            record: dict[str, Any] = {"round": number, "head": git(repo, "rev-parse", "HEAD"), "fingerprint": before_review, "findings": review["findings"], "outstanding_ids": [f["id"] for f in pending], "checks": checks}
+            record: dict[str, Any] = {"round": number, "head": git(repo, "rev-parse", "HEAD"), "fingerprint": before_review, "review_passes": len(prompts), "findings": review["findings"], "outstanding_ids": [f["id"] for f in pending], "checks": checks}
             final["rounds"].append(record)
             if checks and worktree_fingerprint(repo, base) != before_review:
                 record["check_modified_worktree"] = True
@@ -765,7 +861,7 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
     (run_dir / "result.json").write_text(json.dumps(final, indent=2), encoding="utf-8")
     write_report(final, run_dir / "report.md")
     latest = final["rounds"][-1] if final["rounds"] else None
-    print(json.dumps({"status": final["status"], "reason": final.get("reason"), "rounds": len(final["rounds"]), "outstanding": latest["outstanding_ids"] if latest else [], "checks": latest["checks"] if latest else [], "report": str(run_dir / "report.md"), "result": str(run_dir / "result.json"), "pr_checkout": pr_context["checkout"] if pr_context else None}, indent=2))
+    print(json.dumps({"status": final["status"], "reason": final.get("reason"), "rounds": len(final["rounds"]), "review_passes": latest["review_passes"] if latest else 0, "outstanding": latest["outstanding_ids"] if latest else [], "checks": latest["checks"] if latest else [], "report": str(run_dir / "report.md"), "result": str(run_dir / "result.json"), "pr_checkout": pr_context["checkout"] if pr_context else None}, indent=2))
     return 0 if final["status"] == "ready_for_merge_review" else 2
 
 
@@ -928,6 +1024,8 @@ def init_config(args: argparse.Namespace) -> int:
         "  allow_with_recorded_reason: [low, very-low]",
         "  # Maximum reviewer/fixer cycles, from 1 to 20.",
         f"  max_rounds: {config['policy']['max_rounds']}",
+        "  # Maximum model review calls per round; increase only after a dry run.",
+        "  max_review_passes: 8",
         "  # Stop when the fixer makes no observable file changes.",
         "  stop_if_no_progress: true",
         "# Run safe, project-specific checks after a review has no blocking findings.",
@@ -969,6 +1067,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fixer-provider", choices=["default", "ollama"])
     run.add_argument("--fixer-model")
     run.add_argument("--max-rounds", type=int)
+    run.add_argument("--max-review-passes", type=int, help="Maximum reviewer passes per round (default: 8)")
     run.add_argument("--output-dir", help="New directory outside the reviewed repo for evidence")
     run.add_argument("--dry-run", action="store_true", help="Show resolved configuration without starting agents or writing files")
     publish = sub.add_parser("publish", help="Explicitly push reviewed PR fixes or post one final report")

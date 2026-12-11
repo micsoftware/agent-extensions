@@ -2,6 +2,8 @@
 
 `review-loop run --pr NUMBER` reads PR metadata with `gh`, clones the base repository into an isolated checkout under the OS temporary directory, checks out the PR head, and pins a local base branch to the PR's base commit. The command accepts a full PR URL when run outside that repository. It runs the usual reviewer/fixer loop only in the isolated checkout, then verifies that GitHub's head and base are still the commits reviewed. Required GitHub checks that fail, are cancelled, or remain pending prevent a ready result. The output prints `result.json`, `report.md`, and the checkout path. `--output-dir PATH` puts evidence in a new directory outside the reviewed repository; `--dry-run` only reads PR metadata.
 
+If the repository has no required GitHub checks, the controller records an empty list and continues. This does not count as a passing local check: configure safe commands in `.review-loop.yaml` or expect `needs_verification`. The isolated checkout follows the PR commit, so a `docs/qa.md` that exists only in your source checkout is not available there. When the guide is absent, the controller creates one with unknown facts marked; fill and commit the project's real guide before relying on it for live checks. Very large PR diffs are reviewed in multiple bounded passes, which can require many model calls.
+
 ```sh
 review-loop run --pr 123 --reviewer-runner github-copilot --fixer-runner codex
 review-loop run --pr https://github.com/OWNER/REPO/pull/123 --output-dir /tmp/pr-123-review

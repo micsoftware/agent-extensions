@@ -1,6 +1,8 @@
 """Behavior checks for the local controller without paid model calls."""
 
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -43,6 +45,11 @@ class ReviewLoopTests(unittest.TestCase):
 
     def test_no_github_checks_is_an_empty_list(self) -> None:
         completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "no checks reported on the 'pilot' branch\n")
+        with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):
+            self.assertEqual(review_loop.required_pr_checks(Path.cwd(), "https://github.com/test/project/pull/1"), [])
+
+    def test_no_required_github_checks_is_an_empty_list(self) -> None:
+        completed = subprocess.CompletedProcess(["gh", "pr", "checks"], 1, "", "no required checks reported on the 'feature' branch\n")
         with patch.object(review_loop.shutil, "which", return_value="gh"), patch.object(review_loop.subprocess, "run", return_value=completed):
             self.assertEqual(review_loop.required_pr_checks(Path.cwd(), "https://github.com/test/project/pull/1"), [])
 
@@ -98,10 +105,102 @@ class ReviewLoopTests(unittest.TestCase):
         self.assertIn("# Installed CLI: codex, claude-code, opencode, or github-copilot.", generated)
         self.assertIn("# An empty list leaves checks untested", generated)
         self.assertIn("# Maximum seconds for each command", generated)
+        self.assertIn("max_review_passes: 8", generated)
         self.assertTrue((self.repo / "docs" / "qa.md").is_file())
         config = review_loop.read_config(self.repo)
         self.assertEqual(config["reviewer"]["runner"], "codex")
         self.assertEqual(config["checks"]["commands"], [])
+
+    def test_large_diff_uses_bounded_review_passes_and_combines_findings(self) -> None:
+        (self.repo / "app.txt").write_text("first-marker\n" + "changed line\n" * 18_000 + "last-marker\n", encoding="utf-8")
+        guide = self.repo / "docs" / "qa.md"
+        guide.parent.mkdir()
+        guide.write_text("# QA\nSafe local checks only.\n", encoding="utf-8")
+        prompts = review_loop.review_prompts(self.repo, "main", guide, None, "codex")
+        self.assertGreater(len(prompts), 1)
+        self.assertTrue(all(len(prompt) <= 150_000 for prompt in prompts))
+        self.assertIn("first-marker", "".join(prompts))
+        self.assertIn("last-marker", "".join(prompts))
+        self.assertEqual("".join(prompts).count("+changed line"), 18_000)
+
+        dry_args = review_loop.argparse.Namespace(repo=str(self.repo), base=None, reviewer_runner=None,
+                                                  reviewer_provider=None, reviewer_model=None, fixer_runner=None,
+                                                  fixer_provider=None, fixer_model=None, max_rounds=None,
+                                                  dry_run=True, output_dir=None)
+        captured = io.StringIO()
+        with patch.object(review_loop, "read_config", return_value=review_loop.DEFAULTS), patch.object(review_loop, "run_agent") as agent, redirect_stdout(captured):
+            self.assertEqual(review_loop.run_loop(dry_args), 0)
+            agent.assert_not_called()
+        self.assertEqual(json.loads(captured.getvalue())["review_passes_per_round"], len(prompts))
+
+        config = json.loads(json.dumps(review_loop.DEFAULTS))
+        config["checks"]["commands"] = [{"command": "git diff --check", "verification": "synthetic"}]
+        calls = []
+
+        def fake_agent(role, settings, prompt, repo, output, schema=None):
+            calls.append(output.name)
+            findings = ([{"id": "R1", "severity": "low", "path": "app.txt", "line": 1,
+                          "summary": "Known fixture detail", "evidence": "first-marker is present",
+                          "accepted_reason": "Expected for this synthetic fixture"}] if len(calls) == 1 else [])
+            raw = json.dumps({"review_status": "complete", "summary": "Pass inspected", "findings": findings})
+            output.write_text(raw, encoding="utf-8")
+            return raw
+
+        with tempfile.TemporaryDirectory() as temporary:
+            output_dir = Path(temporary) / "result"
+            args = review_loop.argparse.Namespace(repo=str(self.repo), base=None, reviewer_runner=None,
+                                                   reviewer_provider=None, reviewer_model=None, fixer_runner=None,
+                                                   fixer_provider=None, fixer_model=None, max_rounds=None,
+                                                   dry_run=False, output_dir=str(output_dir))
+            with patch.object(review_loop, "read_config", return_value=config), patch.object(review_loop, "run_agent", side_effect=fake_agent), patch.object(review_loop.shutil, "which", return_value="fake"):
+                code = review_loop.run_loop(args)
+            self.assertEqual(code, 0)
+            self.assertEqual(len(calls), len(prompts))
+            result = json.loads((output_dir / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["rounds"][0]["review_passes"], len(prompts))
+            self.assertEqual(result["rounds"][0]["findings"][0]["id"], "P1-R1")
+
+    def test_blocked_review_pass_cannot_clear_partial_large_review(self) -> None:
+        config = json.loads(json.dumps(review_loop.DEFAULTS))
+        config["checks"]["commands"] = [{"command": "git diff --check", "verification": "synthetic"}]
+        calls = []
+
+        def fake_agent(role, settings, prompt, repo, output, schema=None):
+            calls.append(output.name)
+            status = "complete" if len(calls) == 1 else "blocked"
+            raw = json.dumps({"review_status": status, "summary": "Cannot inspect second part" if status == "blocked" else "First part inspected", "findings": []})
+            output.write_text(raw, encoding="utf-8")
+            return raw
+
+        with tempfile.TemporaryDirectory() as temporary:
+            output_dir = Path(temporary) / "result"
+            args = review_loop.argparse.Namespace(repo=str(self.repo), base=None, reviewer_runner=None,
+                                                   reviewer_provider=None, reviewer_model=None, fixer_runner=None,
+                                                   fixer_provider=None, fixer_model=None, max_rounds=None,
+                                                   dry_run=False, output_dir=str(output_dir))
+            with patch.object(review_loop, "read_config", return_value=config), patch.object(review_loop, "review_prompts", return_value=["first", "second"]), patch.object(review_loop, "run_agent", side_effect=fake_agent), patch.object(review_loop, "run_checks") as checks, patch.object(review_loop.shutil, "which", return_value="fake"):
+                code = review_loop.run_loop(args)
+            self.assertEqual(code, 2)
+            checks.assert_not_called()
+            result = json.loads((output_dir / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["status"], "blocked")
+            self.assertIn("pass 2/2", result["reason"])
+            self.assertEqual(result["rounds"], [])
+
+    def test_review_pass_limit_stops_before_model_call(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output_dir = Path(temporary) / "result"
+            args = review_loop.argparse.Namespace(repo=str(self.repo), base=None, reviewer_runner=None,
+                                                   reviewer_provider=None, reviewer_model=None, fixer_runner=None,
+                                                   fixer_provider=None, fixer_model=None, max_rounds=None,
+                                                   max_review_passes=None, dry_run=False, output_dir=str(output_dir))
+            with patch.object(review_loop, "review_prompts", return_value=["pass"] * 9), patch.object(review_loop, "run_agent") as agent, patch.object(review_loop.shutil, "which", return_value="fake"):
+                code = review_loop.run_loop(args)
+            self.assertEqual(code, 2)
+            agent.assert_not_called()
+            result = json.loads((output_dir / "result.json").read_text(encoding="utf-8"))
+            self.assertIn("needs 9 passes", result["reason"])
+            self.assertIn("--max-review-passes", result["reason"])
 
     def test_finding_is_fixed_and_re_reviewed_before_ready(self) -> None:
         config = json.loads(json.dumps(review_loop.DEFAULTS))
