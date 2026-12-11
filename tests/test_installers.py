@@ -61,6 +61,38 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("--agent", result.stderr)
 
+    def test_annotated_tag_installs_without_checkout_warning(self):
+        temp_root = ROOT / "dist"
+        temp_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=temp_root) as temporary:
+            source = Path(temporary) / "source"
+            source.mkdir()
+            (source / "skills" / "agent-qa").mkdir(parents=True)
+            (source / "skills" / "agent-qa" / "SKILL.md").write_text("---\nname: agent-qa\n---\n", encoding="utf-8")
+            (source / "install-manifest.json").write_text(json.dumps({
+                "schemaVersion": 1,
+                "agents": ["codex", "claude-code", "opencode", "github-copilot"],
+                "skills": ["agent-qa"],
+            }), encoding="utf-8")
+            subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
+            subprocess.run(["git", "-C", str(source), "add", "."], check=True)
+            git_identity = ["-c", "user.name=Installer Test", "-c", "user.email=installer@example.invalid"]
+            subprocess.run(["git", "-C", str(source), *git_identity, "commit", "-q", "-m", "fixture"], check=True)
+            subprocess.run(["git", "-C", str(source), *git_identity, "tag", "-a", "v1.2.3", "-m", "fixture tag"], check=True)
+            commit = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
+            commands = [[sys.executable, str(PYTHON_CLI)]]
+            if shutil.which("node"):
+                commands.append(["node", str(NODE_CLI)])
+            for index, command in enumerate(commands):
+                for ref_index, ref in enumerate(("v1.2.3", "main", commit)):
+                    with self.subTest(command=command[0], ref=ref):
+                        project = Path(temporary) / f"project-{index}-{ref_index}"
+                        result = subprocess.run(command + ["install", "--source", source.as_uri(), "--ref", ref, "--scope", "project", "--project-dir", str(project), "--agent", "codex", "--skill", "agent-qa", "--yes"], capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertNotIn("not a commit", result.stderr)
+                        self.assertNotIn("detached HEAD", result.stderr)
+                        self.assertEqual((project / ".codex" / "skills" / "agent-qa" / "SKILL.md").read_text(encoding="utf-8"), "---\nname: agent-qa\n---\n")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -63,11 +63,21 @@ def source_checkout(source: str, ref: str | None) -> tuple[Path, tempfile.Tempor
         return local.resolve(), None
     stack = tempfile.TemporaryDirectory(prefix="mic-agent-extensions-")
     checkout = Path(stack.name) / "repo"
+    if ref and ref.startswith("-"):
+        stack.cleanup()
+        raise ValueError("--ref cannot start with a hyphen")
     command = ["git", "clone", "--quiet", "--depth", "1"]
     if ref:
-        command += ["--branch", ref]
+        command.append("--no-checkout")
     command += [source, str(checkout)]
-    subprocess.run(command, check=True)
+    try:
+        subprocess.run(command, check=True)
+        if ref:
+            subprocess.run(["git", "-C", str(checkout), "fetch", "--quiet", "--depth", "1", "origin", ref], check=True)
+            subprocess.run(["git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD^{}"], check=True)
+    except subprocess.CalledProcessError:
+        stack.cleanup()
+        raise
     return checkout, stack
 
 
