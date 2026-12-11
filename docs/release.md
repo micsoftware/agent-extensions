@@ -3,7 +3,7 @@
 ## Scope and versions
 
 - Release from `main` after its implementation PR and CI pass.
-- Repository tags and GitHub releases use `vMAJOR.MINOR.PATCH`. The next release after `v0.7.0` is `v0.8.0` because it adds the review loop and installable CLIs.
+- Repository tags and GitHub releases use `vMAJOR.MINOR.PATCH`. Version `v0.8.0` is published; select the next version from the changes being released.
 - Keep `package.json` and `pyproject.toml` at the same version as the repository tag. The plugin manifests have their own version history and are changed only when that plugin changes.
 - Do not reuse or move a published tag. A correction after publication needs a new version.
 
@@ -21,13 +21,13 @@ The generated plugin copies must match their root skills. Inspect the Python whe
 ## Publication order
 
 1. Merge the reviewed implementation PR into `main` after CI passes. Confirm the resulting `main` commit and clean working tree.
-2. Create and push the annotated `v0.8.0` tag on that exact commit. Verify the remote tag target.
+2. Create and push the annotated `vMAJOR.MINOR.PATCH` tag on that exact commit. Verify the remote tag target.
 3. Create a GitHub release from the tag with release notes and verified distribution artifacts. Verify its URL and attached file hashes.
 4. Publish `mic-agent-extensions` to PyPI and `@micsoftware/agent-extensions` to npm only with the registry owner's authorization and configured credentials or trusted publishing. A GitHub release alone does not publish either registry package. Verify each registry version and a fresh install afterward.
 
-The first npm publication requires an account with rights to the `@micsoftware` scope; verify its login immediately before publishing. For future automated releases, prefer registry trusted publishing rather than persistent tokens; configure the registry side before enabling a publishing workflow. PyPI supports a pending trusted publisher for a first release. Do not put credentials in this repository.
+The first npm publication was completed for `v0.8.0`. For future interactive releases, verify the account still has rights to the `@micsoftware` scope and complete its required two-factor authentication. For future automated releases, configure registry trusted publishing before enabling a publishing workflow. Do not put credentials in this repository.
 
-For the first PyPI release, register a **pending trusted publisher** in the PyPI account that should own `mic-agent-extensions`: owner `micsoftware`, repository `agent-extensions`, workflow filename `publish-pypi.yml`, environment `pypi`. Once that registry registration is confirmed, dispatch the manual `Publish Python package` workflow on `main` with `tag=v0.8.0`. It checks out that tag, verifies its version and annotated tag, rebuilds and tests from the tag, and publishes through PyPI's short-lived OIDC credential. Verify the PyPI version and install from PyPI after success. Do not dispatch before the pending publisher is registered.
+PyPI trusted publishing is configured for `mic-agent-extensions`: owner `micsoftware`, repository `agent-extensions`, workflow filename `publish-pypi.yml`, environment `pypi`. For a new tagged release, dispatch the manual `Publish Python package` workflow on `main` with `tag=vMAJOR.MINOR.PATCH`. It checks out that tag, verifies its version and annotated tag, rebuilds and tests from the tag, and publishes through PyPI's short-lived OIDC credential. Verify the PyPI version and a fresh install after success.
 
 ## Channels and limits
 
