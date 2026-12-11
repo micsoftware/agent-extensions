@@ -12,6 +12,8 @@ npx --yes @micsoftware/agent-extensions@0.8.3 install --ref v0.8.3 --scope proje
 
 Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.3 mic-agent-extensions install --ref v0.8.3 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
 
+**Already installed an older version?** Follow [Update an existing installation](docs/install.md#update-an-existing-installation). Skill copies, plugins, and the Python `review-loop` command have separate update steps; change both the package and `--ref` pins when using the standalone installer.
+
 Then open the project in your agent and ask it to use a skill. For example:
 
 | Agent | Request |
@@ -64,7 +66,7 @@ python scripts/build_plugins.py --check
 python -m unittest discover -s tests -q
 ```
 
-For releases, follow the [release runbook](docs/release.md). For workspace and Claude Code administration, see the [organization rollout guide](docs/organization-rollout.md). The [review-loop pilot](docs/review-loop-pilot.md) records which agent and model paths have been exercised. To validate skill structure before publishing, run `gh skill publish --dry-run`.
+Maintainers publishing a release should follow the [release runbook](docs/release.md). For workspace and Claude Code administration, see the [organization rollout guide](docs/organization-rollout.md). The [review-loop pilot](docs/review-loop-pilot.md) records which agent and model paths have been exercised. To validate skill structure before publishing, run `gh skill publish --dry-run`.
 
 ## License
 
