@@ -176,6 +176,8 @@ Example requests from the target project:
 ```text
 Codex: Use agent-qa to test the sign-in and password-reset journeys in the local web app. Read docs/qa.md first; test the roles and mobile widths it names. Report evidence for each check.
 Claude Code: /mic-quality:agent-qa Test the Windows app's keyboard navigation and narrow-window layout using the synthetic fixture in docs/qa.md.
+OpenCode: @agent-qa Test the sign-in journey using the roles and mobile widths in docs/qa.md. Report synthetic and live checks separately.
+GitHub Copilot CLI: Use the agent-qa skill to test keyboard navigation in the Windows app. Read docs/qa.md and report blocked checks as blocked.
 ```
 
 The report gives each check **passed**, **failed**, **blocked**, or **untested**, with the build or URL, role, steps or command, observation, and evidence. Synthetic tests and live verification are labelled separately. A passing local test does not establish a live provider call, authenticated role, native dialog, or real-data flow that was not exercised. Browser checks should include relevant console or network failures; desktop checks should name the OS, window, build, and safe interactions. The guide controls whether fixture writes, account changes, capture, external sends, installation, or production data access are allowed.
@@ -187,6 +189,8 @@ Use `review-to-resolution` when you already have a review, issue list, or produc
 ```text
 Codex: Use review-to-resolution on findings R1-R4 in docs/review.md. Check each against the current branch, fix confirmed defects, run the relevant tests, and return a finding ledger.
 Claude Code: /mic-quality:review-to-resolution Resolve the supplied review comments on this branch. Preserve unrelated work and report any finding that needs a product decision.
+OpenCode: @review-to-resolution Resolve findings R1-R4 in docs/review.md against the current branch. Verify each finding and report fixes, checks, and open decisions.
+GitHub Copilot CLI: Use the review-to-resolution skill on findings R1-R4 in docs/review.md. Verify each finding before editing and return a finding ledger with test evidence.
 ```
 
 The skill checks current source before accepting a reviewer's proposed cause, reproduces where practical, makes bounded fixes, and runs focused and project-required checks. Its ledger marks each finding **fixed**, **already resolved**, **not reproduced**, **blocked**, or **requires decision**. Test results use **passed**, **failed**, **blocked**, or **untested** with evidence. A source fix, built artifact, running app, and live acceptance are separate claims; the skill reports only what was observed. It does not replay real provider calls, imports, permission grants, or deployments solely to reproduce a finding.
@@ -201,7 +205,23 @@ review-loop init               # optional guided .review-loop.yaml setup
 review-loop run --dry-run      # inspect resolved settings without agent calls
 ```
 
-Ask Codex, `Use the review-loop skill to review and fix this branch`, or Claude Code, `/mic-quality:review-loop Review and fix this branch`. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. The loop creates `docs/qa.md` when missing and marks unknown project facts. With no configured checks, it reports the review as clear but checks as **untested**, and does not recommend a merge. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
+From your coding agent's chat in the target project's feature branch, paste this request. The agent uses the skill to run the controller; you do not have to prompt the reviewer and fixer separately:
+
+```text
+Use $review-loop to review and fix my current branch against main. Read the project agent instructions and docs/qa.md first. Use the reviewer, fixer, severity policy, and safe checks in .review-loop.yaml if it exists. Show the resolved settings with a dry run, then run the loop. Report each round's findings by severity, the changes made, check results with synthetic or live labels, the report path, and any remaining merge gate. Do not push or merge.
+```
+
+Use the invocation below in place of `Use $review-loop` for another agent; keep the rest of the request:
+
+| Agent | Invocation |
+| --- | --- |
+| Codex | `Use $review-loop` |
+| Claude Code plugin | `/mic-quality:review-loop` |
+| Claude Code standalone skill | `/review-loop` |
+| OpenCode standalone skill | `@review-loop` |
+| GitHub Copilot CLI standalone skill | `Use the review-loop skill` |
+
+If `.review-loop.yaml` is missing, the skill can create it when the project guide supplies verified safe check commands. Otherwise the controller runs with defaults and reports checks **untested** rather than recommending a merge. The loop creates `docs/qa.md` when missing and marks unknown project facts. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
 
 Put portable commands in the YAML: run them from the project root, use `pwsh -NoProfile -File ...` when a Windows script needs PowerShell 7, and move machine-specific fixture paths into a project QA script with a documented environment variable. Review untracked files before using a hosted model, since the reviewer prompt can include bounded excerpts of them. The controller verifies edits and check exit codes; a fixer's explanation alone cannot clear a finding.
 
@@ -235,6 +255,8 @@ Use `release-orchestrator` to prepare a version bump, tag, GitHub release, packa
 ```text
 Codex: Use release-orchestrator to prepare the next preview release using docs/release.md. Update the versions and notes, build the package, and report the exact tag and publication gates.
 Claude Code: /mic-delivery:release-orchestrator Publish the approved v1.4.0 release using docs/release.md, then verify the remote tag, CI run, and artifact checksums.
+OpenCode: @release-orchestrator Prepare the next preview release using docs/release.md. Run its required checks and report the version, artifacts, and publication gates.
+GitHub Copilot CLI: Use the release-orchestrator skill to prepare the next preview release using docs/release.md. Report the version, CI evidence, and remaining publication steps.
 ```
 
 Be precise about scope: **prepare** can stop before a remote publication; **publish** includes the authorized tag, release, and package steps in the guide. The result should identify the version, commit, tag, CI result, release URL and state, artifact names and hashes, and any remaining gate. The skill checks that tags do not already exist, verifies the intended source and fresh artifacts, and does not move or reuse a published tag. Deployment, store submission, data migration, and changing access policy need their own scope. For a verification-only request, use `release-evidence` below.
@@ -246,6 +268,8 @@ Use `release-evidence` when you need to know whether a build or deployment actua
 ```text
 Codex: Use release-evidence to verify v1.4.0 in staging. Trace the tag to CI, the package checksum, the deployed version, and the smoke-test results. State any missing link.
 Claude Code: /mic-delivery:release-evidence Check whether the production deployment is running the approved release artifact; report the evidence chain and gaps.
+OpenCode: @release-evidence Verify v1.4.0 in staging. Trace source, CI, artifact, runtime version, and acceptance evidence; mark missing links untested.
+GitHub Copilot CLI: Use the release-evidence skill to verify v1.4.0 in staging. Report each evidence link and whether the release is ready.
 ```
 
 Its report covers **source → build/CI → artifact → runtime → acceptance**. Each applicable link gets an identifier, evidence location, and **passed**, **failed**, **blocked**, or **untested** status, followed by a decision of ready, not ready, or evidence incomplete. A green CI run or healthy endpoint alone does not prove which artifact is running. Synthetic tests, agent-run live checks, and user-reported acceptance remain distinct. Tagging, publishing, deploying, migrating, and rollback are separate actions.
@@ -257,6 +281,8 @@ Use `docs-handoff-sync` after implementation or review when the project's Help, 
 ```text
 Codex: Use docs-handoff-sync after this settings change. Compare the branch diff and test results with Help, docs/architecture.md, and the roadmap; update stale claims and record what remains untested.
 Claude Code: /mic-delivery:docs-handoff-sync Reconcile the release handoff with the final artifact, CI run, and live verification. Preserve previous entries and mark superseded claims.
+OpenCode: @docs-handoff-sync Compare this branch and its test evidence with Help, docs/architecture.md, and the roadmap. Update claims that changed and leave unknowns explicit.
+GitHub Copilot CLI: Use the docs-handoff-sync skill to reconcile the release handoff with the final artifact, CI run, and live verification. Preserve dated history.
 ```
 
 Expect a concise handoff naming the documents changed, source and test evidence, whether the running app was refreshed, any data or configuration effects, and unresolved gaps. If evidence for a claim is missing, it leaves the claim unresolved rather than inventing a result. It checks links, paths, dates, and versions and keeps sensitive project details out of public docs.
@@ -268,6 +294,8 @@ Install `mic-starters` or the standalone `app-scaffold` skill when creating a **
 ```text
 Codex: Use app-scaffold to create a SaaS starter in ./CustomerPortal with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Make the first journey runnable locally and prepare an Azure deployment plan without provisioning resources.
 Claude Code: /mic-starters:app-scaffold Create a Windows Avalonia app in ./DeskApp with one working screen and keyboard acceptance checks.
+OpenCode: @app-scaffold Create a SaaS starter in ./CustomerPortal with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Make one journey runnable locally.
+GitHub Copilot CLI: Use the app-scaffold skill to create a Windows Avalonia app in ./DeskApp with one working screen, setup instructions, and keyboard acceptance checks.
 Codex: Use app-scaffold to create an AI workflow app with typed job state, a worker, explicit tool permissions, and a human approval point. Show what is still a stub.
 ```
 
