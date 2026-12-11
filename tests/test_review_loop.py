@@ -94,9 +94,14 @@ class ReviewLoopTests(unittest.TestCase):
     def test_init_creates_optional_yaml_and_qa_guide(self) -> None:
         code = review_loop.main(["init", "--repo", str(self.repo), "--yes"])
         self.assertEqual(code, 0)
-        self.assertTrue((self.repo / ".review-loop.yaml").is_file())
+        generated = (self.repo / ".review-loop.yaml").read_text(encoding="utf-8")
+        self.assertIn("# Installed CLI: codex, claude-code, opencode, or github-copilot.", generated)
+        self.assertIn("# An empty list leaves checks untested", generated)
+        self.assertIn("# Maximum seconds for each command", generated)
         self.assertTrue((self.repo / "docs" / "qa.md").is_file())
-        self.assertEqual(review_loop.read_config(self.repo)["reviewer"]["runner"], "codex")
+        config = review_loop.read_config(self.repo)
+        self.assertEqual(config["reviewer"]["runner"], "codex")
+        self.assertEqual(config["checks"]["commands"], [])
 
     def test_finding_is_fixed_and_re_reviewed_before_ready(self) -> None:
         config = json.loads(json.dumps(review_loop.DEFAULTS))
