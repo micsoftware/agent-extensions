@@ -203,6 +203,8 @@ review-loop run --dry-run      # inspect resolved settings without agent calls
 
 Ask Codex, `Use the review-loop skill to review and fix this branch`, or Claude Code, `/mic-quality:review-loop Review and fix this branch`. By default both roles use Codex's configured model. Use [`.review-loop.yaml`](skills/review-loop/references/configuration.md) to pick different runners or models, set High/Medium as blocking, accept Low/Very Low with a recorded reason, and list safe checks. CLI flags can override models for one run. The loop creates `docs/qa.md` when missing and marks unknown project facts. With no configured checks, it reports the review as clear but checks as **untested**, and does not recommend a merge. `run` does not commit, push, merge, or perform browser, desktop, or live provider checks automatically.
 
+Put portable commands in the YAML: run them from the project root, use `pwsh -NoProfile -File ...` when a Windows script needs PowerShell 7, and move machine-specific fixture paths into a project QA script with a documented environment variable. Review untracked files before using a hosted model, since the reviewer prompt can include bounded excerpts of them. The controller verifies edits and check exit codes; a fixer's explanation alone cannot clear a finding.
+
 For a GitHub PR, run the loop from a local repository checkout. The PR number or URL identifies the exact head and base commits. The controller clones an isolated checkout, runs there, records required GitHub checks, and prints the report and result paths:
 
 ```sh
