@@ -421,6 +421,8 @@ def run_agent(role: str, settings: dict[str, Any], prompt: str, repo: Path, outp
     (output.parent / f"{output.stem}.stdout.txt").write_text(result.stdout, encoding="utf-8")
     (output.parent / f"{output.stem}.stderr.txt").write_text(result.stderr, encoding="utf-8")
     if result.returncode:
+        if runner == "claude-code" and re.search(r"you.ve hit your .+ limit", result.stdout, flags=re.IGNORECASE):
+            raise LoopError(f"Claude Code {role} hit its usage limit; see {output.parent / f'{output.stem}.stdout.txt'} for the reset time. Resume this run after the limit resets if the reviewed state is unchanged")
         raise LoopError(f"{runner} {role} exited {result.returncode}; see {output.parent}")
     if runner in {"claude-code", "github-copilot"}:
         output.write_text(result.stdout, encoding="utf-8")
