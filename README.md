@@ -23,15 +23,15 @@ Check the installation with `codex plugin list --marketplace micsoftware`, `clau
 
 ## Skills
 
-| Skill | Use it for |
-| --- | --- |
-| [`agent-qa`](skills/agent-qa/SKILL.md) | Automated, browser, and native desktop QA with evidence reporting. |
-| [`review-to-resolution`](skills/review-to-resolution/SKILL.md) | Resolve supplied review findings with reproductions, fixes, and a finding ledger. |
-| [`review-loop`](skills/review-loop/SKILL.md) | Alternate local reviewer and fixer runs on a branch until a configurable review policy is met. |
-| [`release-evidence`](skills/release-evidence/SKILL.md) | Trace a release from intended source through CI, artifact, runtime, and acceptance. |
-| [`release-orchestrator`](skills/release-orchestrator/SKILL.md) | Prepare and publish versioned Git tags, releases, and artifacts. |
-| [`docs-handoff-sync`](skills/docs-handoff-sync/SKILL.md) | Reconcile Help, design docs, trackers, and handoff notes with verified work. |
-| [`app-scaffold`](skills/app-scaffold/SKILL.md) | Start SaaS, web, Windows desktop, or AI workflow projects with selected components. |
+| Skill | Use it for | Usage guide |
+| --- | --- | --- |
+| [`agent-qa`](skills/agent-qa/SKILL.md) | Automated, browser, and native desktop QA with evidence reporting. | [Run project QA](#run-project-qa) |
+| [`review-to-resolution`](skills/review-to-resolution/SKILL.md) | Resolve supplied review findings with reproductions, fixes, and a finding ledger. | [Resolve review findings](#resolve-review-findings) |
+| [`review-loop`](skills/review-loop/SKILL.md) | Alternate local reviewer and fixer runs on a branch until a configurable review policy is met. | [Run a local review loop](#run-a-local-review-loop) |
+| [`release-evidence`](skills/release-evidence/SKILL.md) | Trace a release from intended source through CI, artifact, runtime, and acceptance. | [Verify release evidence](#verify-release-evidence) |
+| [`release-orchestrator`](skills/release-orchestrator/SKILL.md) | Prepare and publish versioned Git tags, releases, and artifacts. | [Cut a release](#cut-a-release) |
+| [`docs-handoff-sync`](skills/docs-handoff-sync/SKILL.md) | Reconcile Help, design docs, trackers, and handoff notes with verified work. | [Sync documentation and handoff](#sync-documentation-and-handoff) |
+| [`app-scaffold`](skills/app-scaffold/SKILL.md) | Start SaaS, web, Windows desktop, or AI workflow projects with selected components. | [Start an application](#start-an-application) |
 
 Project-specific operations and protected data rules belong in the project repository, not this public collection.
 
@@ -165,6 +165,32 @@ For desktop QA, describe the app, build, OS, launch method, safe fixtures, and p
 
 For another workflow, name its skill in your request: `review-to-resolution` for supplied findings, `review-loop` for iterative review, `release-orchestrator` for a release, `release-evidence` for verification, `docs-handoff-sync` for documentation, or `app-scaffold` for a new project. In Claude Code use `/skill-name` for a standalone skill or `/plugin-name:skill-name` for a plugin skill. Each skill reads the target project's instructions and evidence before acting.
 
+## Run project QA
+
+Use `agent-qa` when you want evidence for a feature, bug fix, website journey, or native desktop flow. It chooses relevant tests and UI checks; it is not a test framework or a browser/desktop driver by itself. The agent uses whichever authorized browser or computer-use tool is available. If one is missing, it can still run independent checks and marks the unreachable UI check **blocked**.
+
+Before the first QA run, put the project's real commands, URLs or desktop launch command, test roles, fixtures, and data-preservation rules in `docs/qa.md` using [the template](templates/docs/qa.md). If that file is missing, the skill creates it with unknowns marked; verify the missing facts before affected tests. Add [the agent instruction snippet](templates/agent-instructions.md) to `AGENTS.md` or `CLAUDE.md` so future agents read the guide first. Keep secrets and personal data out of the guide.
+
+Example requests from the target project:
+
+```text
+Codex: Use agent-qa to test the sign-in and password-reset journeys in the local web app. Read docs/qa.md first; test the roles and mobile widths it names. Report evidence for each check.
+Claude Code: /mic-quality:agent-qa Test the Windows app's keyboard navigation and narrow-window layout using the synthetic fixture in docs/qa.md.
+```
+
+The report gives each check **passed**, **failed**, **blocked**, or **untested**, with the build or URL, role, steps or command, observation, and evidence. Synthetic tests and live verification are labelled separately. A passing local test does not establish a live provider call, authenticated role, native dialog, or real-data flow that was not exercised. Browser checks should include relevant console or network failures; desktop checks should name the OS, window, build, and safe interactions. The guide controls whether fixture writes, account changes, capture, external sends, installation, or production data access are allowed.
+
+## Resolve review findings
+
+Use `review-to-resolution` when you already have a review, issue list, or product finding to address. Supply the findings or link to their local report, identify the branch, and include any reproduction steps. For a new open-ended review that should keep alternating reviewer and fixer, use [`review-loop`](#run-a-local-review-loop) instead.
+
+```text
+Codex: Use review-to-resolution on findings R1-R4 in docs/review.md. Check each against the current branch, fix confirmed defects, run the relevant tests, and return a finding ledger.
+Claude Code: /mic-quality:review-to-resolution Resolve the supplied review comments on this branch. Preserve unrelated work and report any finding that needs a product decision.
+```
+
+The skill checks current source before accepting a reviewer's proposed cause, reproduces where practical, makes bounded fixes, and runs focused and project-required checks. Its ledger marks each finding **fixed**, **already resolved**, **not reproduced**, **blocked**, or **requires decision**. Test results use **passed**, **failed**, **blocked**, or **untested** with evidence. A source fix, built artifact, running app, and live acceptance are separate claims; the skill reports only what was observed. It does not replay real provider calls, imports, permission grants, or deployments solely to reproduce a finding.
+
 ## Run a local review loop
 
 The `review-loop` skill can invoke its bundled Python controller. For a shell command available in any project, install it with `python -m pip install mic-agent-extensions==0.8.1`, or install from this checkout with `python -m pip install .`. Python 3.10 or later, Git, and the selected Codex, Claude Code, OpenCode, or GitHub Copilot CLI are required. Hosted models also need their provider credentials. The controller runs locally and can prepare a GitHub PR in an isolated checkout.
@@ -202,20 +228,58 @@ Run `review-loop run` from a normal terminal when either role uses Claude Code. 
 
 ## Cut a release
 
-Copy the [release guide template](skills/release-orchestrator/assets/release.md) into the target project's `docs/release.md` and record its real version files, tag pattern, commands, CI, artifacts, and publish gates. Then ask Codex, `Use the release-orchestrator skill to prepare and publish the next preview release of this project using docs/release.md.` In Claude Code with the plugin, use `/mic-delivery:release-orchestrator`. The skill builds and checks the intended release, creates its project-formatted tag and release when requested, and verifies the remote result. `release-evidence` remains available for verification-only work.
+Use `release-orchestrator` to prepare a version bump, tag, GitHub release, package, or other project-defined publication. It follows the target project's release order rather than assuming every repository publishes the same way. Copy the [release guide template](skills/release-orchestrator/assets/release.md) to that project's `docs/release.md` and fill in its authoritative version files, branch, tag format, required CI, package commands, artifact names, approvals, and recovery rules. The skill reads that guide and the project's agent instructions before changing a version.
+
+```text
+Codex: Use release-orchestrator to prepare the next preview release using docs/release.md. Update the versions and notes, build the package, and report the exact tag and publication gates.
+Claude Code: /mic-delivery:release-orchestrator Publish the approved v1.4.0 release using docs/release.md, then verify the remote tag, CI run, and artifact checksums.
+```
+
+Be precise about scope: **prepare** can stop before a remote publication; **publish** includes the authorized tag, release, and package steps in the guide. The result should identify the version, commit, tag, CI result, release URL and state, artifact names and hashes, and any remaining gate. The skill checks that tags do not already exist, verifies the intended source and fresh artifacts, and does not move or reuse a published tag. Deployment, store submission, data migration, and changing access policy need their own scope. For a verification-only request, use `release-evidence` below.
+
+## Verify release evidence
+
+Use `release-evidence` when you need to know whether a build or deployment actually corresponds to the intended commit and has passed its acceptance checks. Give it the target version or tag, environment, release runbook, and available CI, artifact, or runtime links. It starts with read-only sources and can report incomplete evidence without publishing anything.
+
+```text
+Codex: Use release-evidence to verify v1.4.0 in staging. Trace the tag to CI, the package checksum, the deployed version, and the smoke-test results. State any missing link.
+Claude Code: /mic-delivery:release-evidence Check whether the production deployment is running the approved release artifact; report the evidence chain and gaps.
+```
+
+Its report covers **source → build/CI → artifact → runtime → acceptance**. Each applicable link gets an identifier, evidence location, and **passed**, **failed**, **blocked**, or **untested** status, followed by a decision of ready, not ready, or evidence incomplete. A green CI run or healthy endpoint alone does not prove which artifact is running. Synthetic tests, agent-run live checks, and user-reported acceptance remain distinct. Tagging, publishing, deploying, migrating, and rollback are separate actions.
+
+## Sync documentation and handoff
+
+Use `docs-handoff-sync` after implementation or review when the project's Help, API/design docs, roadmap, status notes, or handoff no longer match observed code and test results. Supply the changed branch or diff, test evidence, runtime state, and any decision already made. It edits only documents whose claims changed and preserves dated history.
+
+```text
+Codex: Use docs-handoff-sync after this settings change. Compare the branch diff and test results with Help, docs/architecture.md, and the roadmap; update stale claims and record what remains untested.
+Claude Code: /mic-delivery:docs-handoff-sync Reconcile the release handoff with the final artifact, CI run, and live verification. Preserve previous entries and mark superseded claims.
+```
+
+Expect a concise handoff naming the documents changed, source and test evidence, whether the running app was refreshed, any data or configuration effects, and unresolved gaps. If evidence for a claim is missing, it leaves the claim unresolved rather than inventing a result. It checks links, paths, dates, and versions and keeps sensitive project details out of public docs.
 
 ## Start an application
 
-Install `mic-starters` as a plugin or install `app-scaffold` as a standalone skill. Then ask, for example, `Use the app-scaffold skill to create a SaaS starter with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Prepare an Azure deployment plan, but do not provision resources.` For a Windows app, ask for an Avalonia starter; for an agent app, describe its workflow and tool permissions. The skill selects a coherent first journey, generates the chosen components, and records what remains unimplemented.
+Install `mic-starters` or the standalone `app-scaffold` skill when creating a **new** project. Tell it the product's first user journey, preferred stack, target folder, database, worker, and hosting needs. It can inspect reference projects you name for architecture patterns, while keeping their code and data private. It records implemented and deferred choices in `docs/architecture.md` and should leave one runnable vertical slice with setup and verification commands.
+
+```text
+Codex: Use app-scaffold to create a SaaS starter in ./CustomerPortal with an ASP.NET Core API, React frontend, PostgreSQL, and a worker. Make the first journey runnable locally and prepare an Azure deployment plan without provisioning resources.
+Claude Code: /mic-starters:app-scaffold Create a Windows Avalonia app in ./DeskApp with one working screen and keyboard acceptance checks.
+Codex: Use app-scaffold to create an AI workflow app with typed job state, a worker, explicit tool permissions, and a human approval point. Show what is still a stub.
+```
 
 The bundled local starter generator supports common web combinations without cloud access:
 
 ```sh
-python skills/app-scaffold/scripts/scaffold.py MyApp ./MyApp --type web
+python skills/app-scaffold/scripts/scaffold.py MyApp ./MyApp --type web --database postgres
+python skills/app-scaffold/scripts/scaffold.py MySaaS ./MySaaS --type saas --database sqlserver --worker
 python skills/app-scaffold/scripts/scaffold.py MyAgent ./MyAgent --type agent-workflow --worker
 ```
 
-It requires .NET 10 to build the API and worker, and Node.js/npm to install and build the React frontend. Its `--database` option records the intended SQL Server or PostgreSQL choice; the skill still needs to implement a real data model and migration for a data-backed project. The generator creates a new folder and refuses to overwrite an existing one. Azure infrastructure, identity, tenant isolation, and real model integration are project-specific and are not generated by that local starter.
+The generator creates a new folder and refuses to overwrite one. `--type` accepts `web`, `saas`, or `agent-workflow`; `--database` accepts `none`, `postgres`, or `sqlserver`; `--worker` adds a local .NET worker. Use the skill for Windows desktop: it follows the [Avalonia guidance](skills/app-scaffold/references/desktop.md) rather than treating `windows` as a generator flag. The generated web starter needs .NET 10 to build the API and worker and Node.js/npm for the React frontend.
+
+The generator records the database choice but does not invent a domain schema or migrations. The skill adds those when the project requires real persistence. Azure topology, identity, tenant isolation, billing, durable queues, and model integration need explicit design and implementation. A deployment plan or generated skeleton does not prove a production-ready or deployed service; the skill reports which components were actually built and exercised.
 
 ## Validate
 
