@@ -179,6 +179,49 @@ def worktree_fingerprint(repo: Path, base: str) -> str:
     return digest.hexdigest()
 
 
+def worktree_file_state(repo: Path) -> dict[str, tuple[str, str]]:
+    """Record changed paths and their contents for a useful concurrent-edit diagnostic."""
+    result = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                            cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        raise LoopError(f"git status failed: {result.stderr.strip()}")
+    entries = result.stdout.split("\0")
+    state: dict[str, tuple[str, str]] = {}
+    index = 0
+    while index < len(entries) and entries[index]:
+        entry = entries[index]
+        status, name = entry[:2], entry[3:]
+        index += 1
+        if "R" in status or "C" in status:
+            index += 1  # The following NUL entry is the original rename/copy path.
+        path = repo / name
+        if path.is_symlink():
+            content = hashlib.sha256(str(path.readlink()).encode()).hexdigest()
+        elif path.is_file():
+            content = hashlib.sha256(path.read_bytes()).hexdigest()
+        else:
+            content = "missing-or-directory"
+        state[name.replace("\\", "/")] = (status, content)
+    return state
+
+
+def reviewer_worktree_change(repo: Path, before: dict[str, tuple[str, str]],
+                             after: dict[str, tuple[str, str]], round_number: int,
+                             pass_number: int, pass_total: int, head_changed: bool) -> tuple[str, dict[str, Any]]:
+    changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    details = {"round": round_number, "pass": pass_number, "pass_total": pass_total,
+               "changed_count": len(changed), "changed_paths": changed[:20],
+               "head_changed": head_changed}
+    if changed:
+        examples = ", ".join(changed[:4])
+        paths = f"{len(changed)} path(s) changed, including {examples}"
+    else:
+        paths = "Git content or index changed, but the file snapshot could not isolate a path"
+    reason = (f"Repository changed during read-only reviewer pass {pass_number}/{pass_total} in round {round_number}: {paths}. "
+              "The controller cannot identify which process made the edits. Inspect the changes, pause other writers, then start a new review; this pass was not accepted")
+    return reason, details
+
+
 def read_config(repo: Path) -> dict[str, Any]:
     config = json.loads(json.dumps(DEFAULTS))
     path = repo / ".review-loop.yaml"
@@ -464,8 +507,8 @@ def parse_review(raw: str) -> dict[str, Any]:
 
 
 def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
-                             config: dict[str, Any], prompts: list[str]) -> list[Path]:
-    """Reuse only a complete prefix from an unchanged, blocked first round."""
+                             config: dict[str, Any], prompts: list[str], round_number: int = 1) -> list[Path]:
+    """Reuse only a complete reviewer prefix from an unchanged, blocked local run."""
     repo = repo.resolve()
     try:
         previous = json.loads((source / "result.json").read_text(encoding="utf-8"))
@@ -479,13 +522,28 @@ def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
         raise LoopError("Resume source belongs to a different repository, branch, or base")
     if previous_config != config:
         raise LoopError("Review configuration changed since the saved run; start a new review")
-    if previous.get("status") != "blocked" or previous.get("rounds") != []:
-        raise LoopError("Only a blocked run with no completed review round can be resumed")
+    completed = previous.get("rounds")
+    if (previous.get("status") != "blocked" or not isinstance(completed, list)
+            or len(completed) != round_number - 1 or round_number not in (1, 2)
+            or round_number > config["policy"]["max_rounds"]):
+        raise LoopError("Only a blocked first or second review round can be resumed")
+    if round_number == 2:
+        try:
+            prior_review = parse_review((source / "round-01" / "review.json").read_text(encoding="utf-8"))
+        except (LoopError, OSError) as exc:
+            raise LoopError("Saved first-round review is missing or invalid") from exc
+        fixer_evidence = source / "round-01" / "fixer.txt"
+        recorded_fixer = completed[0].get("fixer_evidence")
+        same_fixer = (isinstance(recorded_fixer, str)
+                      and Path(recorded_fixer).resolve() == fixer_evidence.resolve())
+        if (prior_review["review_status"] != "complete" or prior_review["findings"] != completed[0].get("findings")
+                or not fixer_evidence.is_file() or not same_fixer):
+            raise LoopError("Saved first-round review or fixer evidence does not match the result")
     if previous.get("final_head") != git(repo, "rev-parse", "HEAD") or previous.get("final_worktree_fingerprint") != worktree_fingerprint(repo, base):
         raise LoopError("The reviewed HEAD or worktree changed; start a new review")
     if not prompts:
         raise LoopError("No reviewer passes are available to resume")
-    prior_round = source / "round-01"
+    prior_round = source / f"round-{round_number:02d}"
     prompt_hashes = prior_round / "prompt-sha256.json"
     if prompt_hashes.is_file():
         try:
@@ -495,8 +553,21 @@ def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
         current_hashes = [hashlib.sha256(prompt.encode("utf-8")).hexdigest() for prompt in prompts]
         if recorded_hashes != current_hashes:
             raise LoopError("Reviewer prompts changed since the saved run; start a new review")
-    elif previous.get("reason") != "Reviewer included text after the JSON result":
-        raise LoopError("This older run has no reviewer prompt hashes and cannot be resumed safely")
+    else:
+        context_failed_before_review = (
+            previous.get("reason") in {
+                "Review context is too large; split the branch or reduce the QA guide before reviewing",
+                "QA guide, untracked excerpts, or prior findings leave too little room for a bounded review pass",
+            } or str(previous.get("reason", "")).startswith("Shared reviewer context is ")
+        )
+        no_second_round_review_started = (
+            round_number == 2 and not list(prior_round.glob("review-???.json"))
+            and context_failed_before_review
+        )
+        if not no_second_round_review_started and not (
+            round_number == 1 and previous.get("reason") == "Reviewer included text after the JSON result"
+        ):
+            raise LoopError("Saved reviewer prompt hashes are missing; start a new review")
     if len(list(prior_round.glob("review-???.json"))) > len(prompts):
         raise LoopError("Saved reviewer output count exceeds the current review plan")
     saved: list[Path] = []
@@ -511,7 +582,7 @@ def resumable_review_outputs(source: Path, repo: Path, branch: str, base: str,
         if part["review_status"] != "complete":
             break
         saved.append(output)
-    if not saved:
+    if not saved and round_number == 1:
         raise LoopError("Resume source has no complete reviewer pass to reuse")
     return saved
 
@@ -558,7 +629,7 @@ def run_checks(repo: Path, config: dict[str, Any], round_dir: Path) -> list[dict
         path.write_text(output, encoding="utf-8")
         results.append({"command": command, "status": status, "evidence": str(path), "kind": "local automated", "verification": verification, "exit_code": result.returncode if status != "blocked" else None})
     if not results:
-        results.append({"command": None, "status": "untested", "evidence": "No checks.commands configured", "kind": "local automated", "verification": "unknown", "exit_code": None})
+        results.append({"command": None, "status": "untested", "evidence": "No commands in checks.commands; no automated tests ran", "kind": "local automated", "verification": "unknown", "exit_code": None})
     return results
 
 
@@ -604,13 +675,15 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
     untracked = git(repo, "ls-files", "--others", "--exclude-standard", "-z")
     guide_content = guide.read_text(encoding="utf-8")
     untracked_files = []
+    untracked_limit = 2_000 if prior else 12_000
+    untracked_total_limit = 20_000 if prior else 60_000
     for relative in filter(None, untracked.split("\0")):
         if runner == "opencode" and relative.startswith(".opencode/agents/mic-review-loop-"):
             continue
         if not include_untracked_excerpt(relative):
             continue
-        untracked_files.append(file_excerpt(repo, relative))
-        if len(untracked_files) >= 20 or sum(map(len, untracked_files)) >= 60_000:
+        untracked_files.append(file_excerpt(repo, relative, untracked_limit))
+        if len(untracked_files) >= 20 or sum(map(len, untracked_files)) >= untracked_total_limit:
             untracked_files.append("[Additional untracked files are listed above; inspect relevant ones with file tools.]")
             break
     current_files = []
@@ -620,7 +693,7 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
         if not isinstance(relative, str) or relative in seen_paths:
             continue
         seen_paths.add(relative)
-        current_files.append(file_excerpt(repo, relative))
+        current_files.append(file_excerpt(repo, relative, 2_000 if prior else 12_000))
         if len(current_files) >= 10:
             break
     current_context = "\n\n".join(current_files) if current_files else "None"
@@ -630,7 +703,12 @@ def review_prompt(repo: Path, base: str, guide: Path, prior: dict[str, Any] | No
                      f"Committed branch diff:\n{committed}\nLocal staged/unstaged diff:\n{local}")
     diff_context = f"\nQA guide contents:\n{guide_content}\n{supplied_diff}\nUntracked paths:\n{untracked_paths}\nUntracked file excerpts:\n{untracked_context}\nCurrent contents of previously flagged files:\n{current_context}\n"
     if len(diff_context) > 150_000:
-        raise LoopError("Review context is too large; split the branch or reduce the QA guide before reviewing")
+        raise LoopError(
+            f"Shared reviewer context is {len(diff_context):,} characters before the branch diff (limit 150,000): "
+            f"QA guide {len(guide_content):,}, prior findings {len(previous):,}, "
+            f"untracked excerpts {len(untracked_context):,}, prior file excerpts {len(current_context):,}. "
+            "The reviewer was not started. Reduce the largest shared source or split the review into a smaller branch."
+        )
     return (
         f"Review the current local Git branch at {repo} against local base branch {base}. Include committed, staged, and unstaged changes, plus relevant untracked source files. "
         "Read any existing project AGENTS.md or CLAUDE.md and the QA guide before testing. Missing agent instruction files are allowed; their absence alone does not block review. "
@@ -729,7 +807,7 @@ def write_report(final: dict[str, Any], path: Path) -> None:
 
     lines = ["# Local review loop", "", f"- Branch: `{final['branch']}`", f"- Base: `{final['base']}`", f"- Final HEAD: `{final['final_head']}`", f"- Final worktree fingerprint: `{final['final_worktree_fingerprint']}`", f"- Result: **{final['status']}**"]
     if final.get("resumed_from"):
-        lines.append(f"- Resumed from: `{final['resumed_from']}`; reused {final['reused_review_passes']} completed first-round reviewer passes")
+        lines.append(f"- Resumed from: `{final['resumed_from']}`; reused {final['reused_review_passes']} completed reviewer passes in round {final.get('resumed_round', 1)}")
     if final.get("pr"):
         pr = final["pr"]
         lines += [f"- Pull request: {pr['url']}", f"- Reviewed PR head: `{pr['headRefOid']}`", f"- Reviewed PR base: `{pr['baseRefOid']}`", f"- Isolated checkout: `{pr['checkout']}`"]
@@ -737,6 +815,17 @@ def write_report(final: dict[str, Any], path: Path) -> None:
             lines.append(f"- Required PR checks observed: {len(final['remote_checks'])}")
     if final.get("reason"):
         lines.append(f"- Reason: {final['reason']}")
+    if final.get("worktree_change"):
+        change = final["worktree_change"]
+        lines += ["", "## Repository changed during review", "",
+                  f"Round {change['round']}, reviewer pass {change['pass']}/{change['pass_total']}. "
+                  "The controller cannot identify which process wrote the files; the pass was not accepted.",
+                  f"Changed paths observed: {change['changed_count']}" +
+                  (" (first 20 shown)" if change['changed_count'] > 20 else "") + "."]
+        lines += [f"- `{path}`" for path in change["changed_paths"]]
+        if change["head_changed"]:
+            lines.append("- Git HEAD changed during the pass.")
+        lines += ["", "Inspect these changes and wait for other writers to finish before starting a new review."]
     if final.get("qa_guide_created"):
         lines.append("- QA guide: generated with unknown project facts to fill in")
     for round_result in final["rounds"]:
@@ -799,15 +888,27 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
         raise LoopError("--resume-from is currently supported for local branch runs only")
     if resume_source and not guide_path.is_file():
         raise LoopError("The QA guide from the saved run is missing; start a new review")
+    resume_result: dict[str, Any] | None = None
+    resume_round = 1
+    resume_prior: dict[str, Any] | None = None
+    if resume_source:
+        try:
+            resume_result = json.loads((resume_source / "result.json").read_text(encoding="utf-8"))
+            resume_round = len(resume_result["rounds"]) + 1
+            if resume_round == 2:
+                resume_prior = parse_review((resume_source / "round-01" / "review.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise LoopError("Resume source needs a readable result and prior review") from exc
     if args.dry_run:
         plan: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "config": config,
                                 "qa_guide_exists": guide_path.exists()}
         if guide_path.is_file():
-            prompts = review_prompts(repo, base, guide_path, None, config["reviewer"]["runner"])
+            prompts = review_prompts(repo, base, guide_path, resume_prior, config["reviewer"]["runner"])
             plan["review_passes_per_round"] = len(prompts)
             plan["review_prompt_chars_per_round"] = sum(map(len, prompts))
             if resume_source:
-                saved = resumable_review_outputs(resume_source, repo, branch, base, config, prompts)
+                saved = resumable_review_outputs(resume_source, repo, branch, base, config, prompts, resume_round)
+                plan["resume_round"] = resume_round
                 plan["reusable_review_passes"] = len(saved)
                 plan["remaining_reviewer_passes"] = len(prompts) - len(saved)
         else:
@@ -828,9 +929,9 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
     saved_outputs: list[Path] = []
     saved_fingerprint: str | None = None
     if resume_source:
-        prompts = review_prompts(repo, base, guide, None, config["reviewer"]["runner"])
-        saved_outputs = resumable_review_outputs(resume_source, repo, branch, base, config, prompts)
-        saved_fingerprint = json.loads((resume_source / "result.json").read_text(encoding="utf-8"))["final_worktree_fingerprint"]
+        prompts = review_prompts(repo, base, guide, resume_prior, config["reviewer"]["runner"])
+        saved_outputs = resumable_review_outputs(resume_source, repo, branch, base, config, prompts, resume_round)
+        saved_fingerprint = resume_result["final_worktree_fingerprint"]
     created_agents = ensure_opencode_agents(repo, config)
     for agent_path in created_agents:
         print(f"Created OpenCode agent profile: {agent_path}")
@@ -841,26 +942,30 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
     (run_dir / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     (run_dir / "review-schema.json").write_text(json.dumps(REVIEW_SCHEMA, indent=2), encoding="utf-8")
     print(f"Reviewing {branch} against {base}; artifacts: {run_dir}")
-    final: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "status": "blocked", "rounds": [], "qa_guide_created": created}
+    final: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base, "status": "blocked",
+                             "rounds": resume_result["rounds"] if resume_round == 2 else [], "qa_guide_created": created}
     if resume_source:
         final["resumed_from"] = str(resume_source)
+        final["resumed_round"] = resume_round
         final["reused_review_passes"] = len(saved_outputs)
         print(f"Reusing {len(saved_outputs)} complete reviewer passes from {resume_source}")
     if pr_context:
         final["pr"] = pr_context
-    prior: dict[str, Any] | None = None
+    prior: dict[str, Any] | None = resume_prior
     try:
-        for number in range(1, config["policy"]["max_rounds"] + 1):
+        for number in range(resume_round, config["policy"]["max_rounds"] + 1):
             round_dir = run_dir / f"round-{number:02d}"
             round_dir.mkdir()
-            if number == 1:
+            if number == resume_round:
                 for saved in saved_outputs:
                     for suffix in ("", ".stdout.txt", ".stderr.txt"):
                         prior_file = saved if not suffix else saved.with_name(saved.stem + suffix)
                         if prior_file.is_file():
                             shutil.copy2(prior_file, round_dir / prior_file.name)
             before_review = worktree_fingerprint(repo, base)
-            if number == 1 and saved_fingerprint and before_review != saved_fingerprint:
+            before_review_files = worktree_file_state(repo)
+            before_review_head = git(repo, "rev-parse", "HEAD")
+            if number == resume_round and saved_fingerprint and before_review != saved_fingerprint:
                 raise LoopError("The reviewed worktree changed while preparing the resumed run")
             prompts = review_prompts(repo, base, guide, prior, config["reviewer"]["runner"])
             (round_dir / "prompt-sha256.json").write_text(json.dumps([hashlib.sha256(prompt.encode("utf-8")).hexdigest() for prompt in prompts], indent=2), encoding="utf-8")
@@ -871,12 +976,17 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             findings: list[dict[str, Any]] = []
             summaries: list[str] = []
             for index, prompt in enumerate(prompts, 1):
-                reused = number == 1 and index <= len(saved_outputs)
+                reused = number == resume_round and index <= len(saved_outputs)
                 print(f"Round {number}: reviewer" + (f" pass {index}/{len(prompts)}" if len(prompts) > 1 else "") + (" (reused)" if reused else ""))
                 output = round_dir / (f"review-{index:03d}.json" if len(prompts) > 1 else "review.json")
                 raw = output.read_text(encoding="utf-8") if reused else run_agent("reviewer", config["reviewer"], prompt, repo, output, run_dir / "review-schema.json")
-                if worktree_fingerprint(repo, base) != before_review:
-                    raise LoopError("Reviewer changed the worktree; inspect it before continuing")
+                after_review_head = git(repo, "rev-parse", "HEAD")
+                if worktree_fingerprint(repo, base) != before_review or after_review_head != before_review_head:
+                    reason, details = reviewer_worktree_change(
+                        repo, before_review_files, worktree_file_state(repo), number,
+                        index, len(prompts), after_review_head != before_review_head)
+                    final["worktree_change"] = details
+                    raise LoopError(reason)
                 part = parse_review(raw)
                 if part["review_status"] == "blocked":
                     raise LoopError(f"Reviewer pass {index}/{len(prompts)} could not complete: {part['summary']}")
@@ -900,12 +1010,42 @@ def run_loop(args: argparse.Namespace, pr_context: dict[str, Any] | None = None)
             if not pending and checks and all(c["status"] == "passed" for c in checks):
                 final["status"] = "ready_for_merge_review"
                 break
-            if number == config["policy"]["max_rounds"]:
-                final["status"] = "needs_work" if pending or any(c["status"] == "failed" for c in checks) else "blocked"
-                break
             if not pending and all(c["status"] == "untested" for c in checks):
                 final["status"] = "needs_verification"
-                final["reason"] = "Review clear, but no automated checks configured; checks are untested"
+                final["reason"] = (
+                    "Review found no blocking findings, but no automated tests ran because checks.commands is empty. "
+                    f"Add safe project test commands under checks.commands in .review-loop.yaml, using {config['checks']['qa_guide']} as guidance, then rerun. "
+                    "Tests remain untested, so this result is not a merge recommendation"
+                )
+                break
+            if number == config["policy"]["max_rounds"]:
+                limit = config["policy"]["max_rounds"]
+                if pending:
+                    severities = ", ".join(
+                        f"{sum(f['severity'] == severity for f in pending)} {severity}"
+                        for severity in ("high", "medium", "low", "very-low")
+                        if any(f["severity"] == severity for f in pending)
+                    )
+                    final["status"] = "needs_work"
+                    final["reason"] = (
+                        f"Reached policy.max_rounds={limit} with {len(pending)} unresolved findings ({severities}). "
+                        "Automated checks did not run because findings remain. "
+                        "See the report, fix the findings or record acceptance reasons where policy allows, then rerun. "
+                        "This is not ready for merge review"
+                    )
+                elif any(c["status"] == "failed" for c in checks):
+                    failed_count = sum(c["status"] == "failed" for c in checks)
+                    final["status"] = "needs_work"
+                    final["reason"] = (
+                        f"Reached policy.max_rounds={limit} with {failed_count} failed {'check' if failed_count == 1 else 'checks'}. "
+                        "See the check evidence, fix the failures, then rerun. This is not ready for merge review"
+                    )
+                else:
+                    final["status"] = "blocked"
+                    final["reason"] = (
+                        f"Reached policy.max_rounds={limit} with checks that could not complete. "
+                        "See the check evidence, resolve the blocker, then rerun"
+                    )
                 break
             print(f"Round {number}: fixer")
             before_fix = worktree_fingerprint(repo, base)
@@ -1152,7 +1292,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fixer-model")
     run.add_argument("--max-rounds", type=int)
     run.add_argument("--max-review-passes", type=int, help="Maximum reviewer passes per round (default: 8)")
-    run.add_argument("--resume-from", help="Reuse completed first-round reviewer passes from a blocked local run directory if the reviewed state is unchanged")
+    run.add_argument("--resume-from", help="Reuse completed first- or second-round reviewer passes from a blocked local run directory if the reviewed state is unchanged")
     run.add_argument("--output-dir", help="New directory outside the reviewed repo for evidence")
     run.add_argument("--dry-run", action="store_true", help="Show resolved configuration without starting agents or writing files")
     publish = sub.add_parser("publish", help="Explicitly push reviewed PR fixes or post one final report")

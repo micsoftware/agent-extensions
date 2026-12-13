@@ -79,7 +79,7 @@ codex plugin remove mic-quality@micsoftware
 codex plugin add mic-quality@micsoftware
 ```
 
-Repeat the last two commands for other installed plugins as needed, then restart the agent. Preserve any local plugin configuration before removal. Plugin versions are independent of the npm and PyPI installer versions; v0.8.4 includes `mic-quality` 0.2.3, while the other plugin packages did not change.
+Repeat the last two commands for other installed plugins as needed, then restart the agent. Preserve any local plugin configuration before removal. Plugin versions are independent of the npm and PyPI installer versions; v0.8.4 includes `mic-quality` 0.2.4, while the other plugin packages did not change.
 
 ### Python `review-loop` command
 
