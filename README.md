@@ -1,10 +1,10 @@
 # Agent Extensions
 
-Reusable coding-agent skills and plugins from MIC Software. The seven skills follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages.
+Reusable coding-agent skills and plugins from MIC Software. The eight skills on `main` follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages. The published v0.8.4 tag contains seven skills; `pr-description` is available from `main` until the next release.
 
 ## Start in a project
 
-Run the installer from the project where you want the skills. It asks which coding agent to target and installs all seven skills by default:
+Run the pinned v0.8.4 installer from the project where you want the skills. It asks which coding agent to target and installs that release's seven skills by default:
 
 ```sh
 npx --yes @micsoftware/agent-extensions@0.8.4 install --ref v0.8.4 --scope project
@@ -35,6 +35,7 @@ The [agent-qa guide](docs/skills/agent-qa.md) has fuller requests and explains i
 | `release-orchestrator` | Prepare or publish a versioned release. | [Release workflow](docs/skills/release-orchestrator.md) | `mic-delivery` |
 | `release-evidence` | Verify source, CI, artifact, runtime, and acceptance. | [Release evidence](docs/skills/release-evidence.md) | `mic-delivery` |
 | `docs-handoff-sync` | Bring project docs and handoff notes in line with verified work. | [Documentation sync](docs/skills/docs-handoff-sync.md) | `mic-delivery` |
+| `pr-description` | Draft a PR body from the branch diff with optional tables, style, and character budget. Available from `main` until the next release. | [PR description](docs/skills/pr-description.md) | `mic-delivery` |
 | `app-scaffold` | Start a SaaS, web, Windows, or AI workflow project. | [Application scaffold](docs/skills/app-scaffold.md) | `mic-starters` |
 
 Each guide has copyable requests for all four supported agents, prerequisites, and expected results. The canonical skill instructions are in [`skills/`](skills/); generated plugin copies are in [`plugins/`](plugins/).

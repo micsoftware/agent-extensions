@@ -30,6 +30,16 @@ Use either npm with Node.js 18+ or PyPI with Python 3.10+. Both need Git to fetc
 
 The installers use [the shared manifest](../install-manifest.json) and copy skills into the selected agent's directory. They do not install the coding agent, grant access to a model, or publish plugins. Personal installs stay on that machine; remote agents need their own installation or committed project skill copies.
 
+### Install the PR description skill from main
+
+`pr-description` is on the repository's current `main` branch and is not in the pinned v0.8.4 tag. Until the next release, install that one skill from `main` using the published installer (change `--agent` or `--scope` to match your project):
+
+```sh
+npx --yes @micsoftware/agent-extensions@0.8.4 install --ref main --skill pr-description --scope project --agent codex --yes
+```
+
+`--ref main` follows the repository's current source; it is not a version pin. You can also use `python installer/python/mic_agent_extensions.py install --source <path-to-this-checkout> --skill pr-description --scope project --agent codex --yes` from a local checkout. The [skill guide](skills/pr-description.md) has requests for all four agents.
+
 GitHub Copilot CLI project skills go to `.github/skills/`; personal skills go to `~/.copilot/skills/`. Use `/skills reload` and `/skills list` in Copilot CLI after installing. OpenCode reads project skills from `.agents/skills/` or personal skills from `~/.agents/skills/`. [Copilot skill setup](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [OpenCode skill discovery](https://opencode.ai/docs/skills/)
 
 ## Update an existing installation

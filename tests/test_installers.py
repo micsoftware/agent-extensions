@@ -26,13 +26,15 @@ class InstallerTests(unittest.TestCase):
         for command in commands:
             with self.subTest(command=command[0]), tempfile.TemporaryDirectory() as temporary:
                 project = Path(temporary)
-                args = command + ["install", "--source", str(ROOT), "--scope", "project", "--project-dir", str(project), "--agent", "codex", "--agent", "claude-code", "--agent", "github-copilot", "--skill", "agent-qa", "--yes"]
+                args = command + ["install", "--source", str(ROOT), "--scope", "project", "--project-dir", str(project), "--agent", "codex", "--agent", "claude-code", "--agent", "github-copilot", "--skill", "agent-qa", "--skill", "pr-description", "--yes"]
                 first = subprocess.run(args, capture_output=True, text=True)
                 self.assertEqual(first.returncode, 0, first.stderr)
                 source = (ROOT / "skills" / "agent-qa" / "SKILL.md").read_bytes()
                 for agent_dir in (".codex", ".claude", ".github"):
                     installed = project / agent_dir / "skills" / "agent-qa" / "SKILL.md"
                     self.assertEqual(installed.read_bytes(), source)
+                    checker = project / agent_dir / "skills" / "pr-description" / "scripts" / "check_length.py"
+                    self.assertEqual(checker.read_bytes(), (ROOT / "skills" / "pr-description" / "scripts" / "check_length.py").read_bytes())
                 destination = project / ".codex" / "skills" / "agent-qa" / "SKILL.md"
                 destination.write_text("local edits", encoding="utf-8")
                 conflict = subprocess.run(args, capture_output=True, text=True)
