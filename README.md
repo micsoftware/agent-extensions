@@ -1,16 +1,16 @@
 # Agent Extensions
 
-Reusable coding-agent skills and plugins from MIC Software. The seven skills follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages.
+Reusable coding-agent skills and plugins from MIC Software. The eight skills follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages.
 
 ## Start in a project
 
-Run the installer from the project where you want the skills. It asks which coding agent to target and installs all seven skills by default:
+Run the installer from the project where you want the skills. It asks which coding agent to target and installs all eight skills by default:
 
 ```sh
-npx --yes @micsoftware/agent-extensions@0.8.4 install --ref v0.8.4 --scope project
+npx --yes @micsoftware/agent-extensions@0.9.0 install --ref v0.9.0 --scope project
 ```
 
-Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.8.4 mic-agent-extensions install --ref v0.8.4 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. These commands copy skill files. To run `review-loop`, also install its Python command with `python -m pip install mic-agent-extensions==0.8.4`. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
+Use `--skill agent-qa` to install one skill. The Python equivalent is `uvx --from mic-agent-extensions==0.9.0 mic-agent-extensions install --ref v0.9.0 --scope project`. Both installers need Git; the npm command needs Node.js, while the Python command needs Python. These commands copy skill files. To run `review-loop`, also install its Python command with `python -m pip install mic-agent-extensions==0.9.0`. The package version pins the installer and `--ref` pins the skill content. See [all installation options](docs/install.md) for plugins, user-wide installs, and agent-specific commands.
 
 **Already installed an older version?** If you use `review-loop` with a project skill, [run both update commands](docs/install.md#using-review-loop-with-a-codex-project-skill-run-both-commands): one updates the skill files and the other updates the Python executable. Other install methods have their own steps in the [update guide](docs/install.md#update-an-existing-installation).
 
@@ -35,6 +35,7 @@ The [agent-qa guide](docs/skills/agent-qa.md) has fuller requests and explains i
 | `release-orchestrator` | Prepare or publish a versioned release. | [Release workflow](docs/skills/release-orchestrator.md) | `mic-delivery` |
 | `release-evidence` | Verify source, CI, artifact, runtime, and acceptance. | [Release evidence](docs/skills/release-evidence.md) | `mic-delivery` |
 | `docs-handoff-sync` | Bring project docs and handoff notes in line with verified work. | [Documentation sync](docs/skills/docs-handoff-sync.md) | `mic-delivery` |
+| `pr-description` | Draft a PR body from the branch diff with optional tables, style, and character budget. | [PR description](docs/skills/pr-description.md) | `mic-delivery` |
 | `app-scaffold` | Start a SaaS, web, Windows, or AI workflow project. | [Application scaffold](docs/skills/app-scaffold.md) | `mic-starters` |
 
 Each guide has copyable requests for all four supported agents, prerequisites, and expected results. The canonical skill instructions are in [`skills/`](skills/); generated plugin copies are in [`plugins/`](plugins/).

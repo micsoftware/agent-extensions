@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_SKILLS = {
     "mic-quality": ("agent-qa", "review-to-resolution", "review-loop"),
-    "mic-delivery": ("release-evidence", "docs-handoff-sync", "release-orchestrator"),
+    "mic-delivery": ("release-evidence", "docs-handoff-sync", "release-orchestrator", "pr-description"),
     "mic-starters": ("app-scaffold",),
 }
 PLUGIN_TEMPLATES = {

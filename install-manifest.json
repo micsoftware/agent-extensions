@@ -8,6 +8,7 @@
     "release-evidence",
     "release-orchestrator",
     "docs-handoff-sync",
+    "pr-description",
     "app-scaffold"
   ],
   "agents": ["codex", "claude-code", "opencode", "github-copilot"]
