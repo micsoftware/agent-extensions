@@ -27,4 +27,4 @@ python skills/pr-description/scripts/check_length.py --max-characters 3000 pr-bo
 
 The checker prints the body length and budget and fails if the draft is too long. A maximum of 50 or less cannot leave the required reserve. The character count covers the PR body, not the suggested title or the agent's note about the draft.
 
-For a skill on the current repository `main` before its next release, install it with the [source install command](../install.md#install-the-pr-description-skill-from-main). The pinned v0.8.4 tag does not include this skill.
+Install just this skill with the [pinned installer command](../install.md#install-just-the-pr-description-skill), or install the `mic-delivery` plugin. The v0.9.0 tag includes this skill.
