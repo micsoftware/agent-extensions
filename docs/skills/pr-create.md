@@ -23,4 +23,4 @@ On Azure DevOps Services, `az repos pr create` supports `--labels` and `--work-i
 
 The result includes the PR URL and ID, title, source and target branches, draft state, saved labels or tags, requested reviewers, linked work items, and any metadata it could not apply. It separates passed CI from pending or untested checks. It never merges the PR as part of creation.
 
-Published v0.9.0 installers and the `mic-delivery` 0.3.0 plugin do not include this skill. From a local checkout, install it with `python installer/python/mic_agent_extensions.py install --source . --skill pr-create --scope project --agent codex --yes`. After merge, you can install it from `main` with a published installer and `--ref main` until the next tagged release.
+Install this skill with the [pinned v0.10.0 installer](../install.md#install-just-the-pr-creation-skill), or install the `mic-delivery` plugin. Both include `pr-create` after v0.10.0 publication.
