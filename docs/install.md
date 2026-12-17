@@ -40,6 +40,10 @@ npx --yes @micsoftware/agent-extensions@0.9.0 install --ref v0.9.0 --skill pr-de
 
 You can also use `python installer/python/mic_agent_extensions.py install --source <path-to-this-checkout> --skill pr-description --scope project --agent codex --yes` from a local checkout. The [skill guide](skills/pr-description.md) has requests for all four agents.
 
+### Install the PR creation skill from source
+
+The new `pr-create` skill creates GitHub or Azure DevOps PRs with requested labels or PR tags, reviewers, and work item links. Published v0.9.0 does not contain it yet. From this repository checkout, run `python installer/python/mic_agent_extensions.py install --source . --skill pr-create --scope project --project-dir <target-project> --agent codex --yes`. After this change merges, a published installer can fetch it with `--ref main --skill pr-create`; that ref follows current source rather than a fixed release. See the [PR creation guide](skills/pr-create.md).
+
 GitHub Copilot CLI project skills go to `.github/skills/`; personal skills go to `~/.copilot/skills/`. Use `/skills reload` and `/skills list` in Copilot CLI after installing. OpenCode reads project skills from `.agents/skills/` or personal skills from `~/.agents/skills/`. [Copilot skill setup](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [OpenCode skill discovery](https://opencode.ai/docs/skills/)
 
 ## Update an existing installation

@@ -9,6 +9,7 @@
     "release-orchestrator",
     "docs-handoff-sync",
     "pr-description",
+    "pr-create",
     "app-scaffold"
   ],
   "agents": ["codex", "claude-code", "opencode", "github-copilot"]

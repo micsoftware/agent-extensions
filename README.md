@@ -1,6 +1,6 @@
 # Agent Extensions
 
-Reusable coding-agent skills and plugins from MIC Software. The eight skills follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages.
+Reusable coding-agent skills and plugins from MIC Software. The nine skills in this source tree follow the [Agent Skills format](https://agentskills.io/) and work with Codex, Claude Code, OpenCode, and GitHub Copilot CLI. This repository is the source of truth for their skill files and plugin packages. Published v0.9.0 contains eight skills; `pr-create` awaits the next release.
 
 ## Start in a project
 
@@ -36,6 +36,7 @@ The [agent-qa guide](docs/skills/agent-qa.md) has fuller requests and explains i
 | `release-evidence` | Verify source, CI, artifact, runtime, and acceptance. | [Release evidence](docs/skills/release-evidence.md) | `mic-delivery` |
 | `docs-handoff-sync` | Bring project docs and handoff notes in line with verified work. | [Documentation sync](docs/skills/docs-handoff-sync.md) | `mic-delivery` |
 | `pr-description` | Draft a PR body from the branch diff with optional tables, style, and character budget. | [PR description](docs/skills/pr-description.md) | `mic-delivery` |
+| `pr-create` | Create or update a GitHub or Azure DevOps PR with labels or tags, reviewers, and linked work items. Source only until the next release. | [Create a PR](docs/skills/pr-create.md) | `mic-delivery` |
 | `app-scaffold` | Start a SaaS, web, Windows, or AI workflow project. | [Application scaffold](docs/skills/app-scaffold.md) | `mic-starters` |
 
 Each guide has copyable requests for all four supported agents, prerequisites, and expected results. The canonical skill instructions are in [`skills/`](skills/); generated plugin copies are in [`plugins/`](plugins/).
