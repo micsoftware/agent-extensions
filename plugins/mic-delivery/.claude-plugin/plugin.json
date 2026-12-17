@@ -1,7 +1,7 @@
 {
   "name": "mic-delivery",
-  "version": "0.3.0",
-  "description": "Draft PR descriptions, cut releases, verify release evidence, and reconcile project documentation.",
+  "version": "0.4.0",
+  "description": "Create PRs, draft PR descriptions, cut releases, verify release evidence, and reconcile project documentation.",
   "license": "MIT",
   "icon": "assets/icon.png",
   "author": {

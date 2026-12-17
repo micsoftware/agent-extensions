@@ -13,7 +13,7 @@
     {
       "name": "mic-delivery",
       "source": "./plugins/mic-delivery",
-      "description": "PR descriptions, releases, evidence, and handoff"
+      "description": "PR creation, descriptions, releases, evidence, and handoff"
     },
     {
       "name": "mic-starters",

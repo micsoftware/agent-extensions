@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mic-delivery",
-  "version": "0.3.0",
-  "description": "Draft PR descriptions, cut releases, verify release evidence, and reconcile project documentation.",
+  "version": "0.4.0",
+  "description": "Create PRs, draft PR descriptions, cut releases, verify release evidence, and reconcile project documentation.",
   "author": {
     "name": "MIC Software",
     "url": "https://github.com/micsoftware"
@@ -15,7 +15,7 @@
       "requires_local_executor": true,
       "interface": {
         "displayName": "MIC Delivery",
-        "shortDescription": "PR descriptions, releases, evidence, and handoff",
+        "shortDescription": "PR creation, releases, evidence, and handoff",
         "developerName": "MIC Software",
         "category": "Productivity",
         "composerIcon": "./assets/icon.png",
